@@ -254,3 +254,15 @@ def test_long_dspike_is_not_retriggered_while_active(refractory, interval):
     intervals = np.diff(E.t / ms)
     assert len(intervals) >= 2
     np.testing.assert_allclose(intervals, interval)
+
+
+def test_recorded_dspike_conductance_matches_integrated():
+    """A default StateMonitor (when='start') must show the conductance values
+    that the integrator uses in that step (no one-step lag)."""
+    g = dspike_neuron().make_neurongroup(1, method='euler')
+    start = b.StateMonitor(g, 'g_rise_Na_dend', record=0)
+    used = b.StateMonitor(g, 'g_rise_Na_dend', record=0, when='groups', order=-1)
+    g.I_ext_dend = 3*nA
+    b.Network(g, start, used).run(20*ms)
+    assert np.max(used.g_rise_Na_dend[0]) > 0
+    np.testing.assert_array_equal(start.g_rise_Na_dend[0], used.g_rise_Na_dend[0])

@@ -942,7 +942,9 @@ class Dendrite(Compartment):
         self._events[event_name] = condition
 
         # Specify what is going to happen inside run_on_event()
-        action = {f"spike_{event_id}": f"spiketime_{event_id} = t; gate_{event_id} = 1"}
+        # Runs at the end of the step in which the threshold was crossed; the
+        # dSpike's currents start with the next update, so that is its onset.
+        action = {f"spike_{event_id}": f"spiketime_{event_id} = t + dt; gate_{event_id} = 1"}
         if not self._event_actions:
             self._event_actions = action
         else:

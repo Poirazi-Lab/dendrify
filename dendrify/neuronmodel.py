@@ -482,10 +482,11 @@ class NeuronModel:
                 for event, action in self.event_actions.items():
                     if show:
                         print(f"run_on_event('{event}', '{action}')")
-                    # 'before_groups': the action runs at the start of the
-                    # step after the event, before the state update, which
-                    # matches the reference (numpy) implementation.
-                    group.run_on_event(event, action, when='before_groups')
+                    # Brian's default slot ('after_resets'): the action runs
+                    # in the step of the threshold crossing and sets the
+                    # onset to the next step, so recorded conductances line
+                    # up with the ones used by the integrator.
+                    group.run_on_event(event, action)
 
         ap_reset = None
         if use_second_reset:
