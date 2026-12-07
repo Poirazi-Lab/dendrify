@@ -6,7 +6,7 @@ from brian2.units import mV, ms, nS, pA, pF
 from dendrify import PointNeuronModel
 from dendrify.utils import DuplicateEquationsError
 
-MODELS = ['passive', 'leakyIF', 'adaptiveIF', 'adex', 'cadIF']
+from dendrify.equations import MEMBRANE_MODELS as MODELS  # noqa: E402
 
 
 def point(model='leakyIF'):
@@ -61,3 +61,17 @@ def test_add_params_override_defaults(key, value):
 def test_make_neurongroup_sets_resting_potential():
     g = point().make_neurongroup(4, method='euler')
     assert all(g.V == -65*mV)
+
+
+def test_replace_equations_covers_model_and_added_equations(caplog):
+    import logging
+    m = point('cadex')
+    m.replace_equations(':volt', ':volt (unless refractory)')
+    assert ':volt (unless refractory)' in m.equations
+    m.add_equations('dz/dt = -z/(10*ms) : 1')
+    m.replace_equations('(10*ms)', '(20*ms)')
+    assert 'dz/dt = -z/(20*ms)' in m.equations
+    with caplog.at_level(logging.WARNING):
+        m.replace_equations('not there', 'x')
+        m.add_equations('dz/dt = -z/(20*ms) : 1')      # already present
+    assert len(caplog.records) == 2

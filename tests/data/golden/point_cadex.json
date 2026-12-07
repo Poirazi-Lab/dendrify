@@ -1,0 +1,172 @@
+{
+ "clamped": {
+  "equations": "dV/dt = (gL * (EL-V) + gL*DeltaT*exp((V-Vth)/DeltaT) + I + gA*(EA - V)) / C  :volt (unless refractory)\ndgA/dt = (-gA + gAmax/(exp((-V + VA)/DeltaA) + 1))/tauA : siemens\nI = I_ext  :amp\nI_ext  :amp",
+  "parameters": {
+   "Alpha_NMDA": 0.062,
+   "Beta_NMDA": 3.57,
+   "C": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 2e-10
+   },
+   "DeltaA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.005
+   },
+   "DeltaT": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.002
+   },
+   "EA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "EL": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "E_AMPA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Ca": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.136
+   },
+   "E_GABA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_K": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_NMDA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "Gamma_NMDA": 0.0,
+   "Mg_con": 1.0,
+   "VA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.04
+   },
+   "VD": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.04
+   },
+   "Vr": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "Vth": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.05
+   },
+   "delta_gA": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1e-08
+   },
+   "gAmax": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1e-08
+   },
+   "gL": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1e-08
+   },
+   "tauA": {
+    "dim": "s",
+    "value": 0.2
+   }
+  }
+ },
+ "free": {
+  "equations": "dV/dt = (gL * (EL-V) + gL*DeltaT*exp((V-Vth)/DeltaT) + I + gA*(EA - V)) / C  :volt\ndgA/dt = (-gA + gAmax/(exp((-V + VA)/DeltaA) + 1))/tauA : siemens\nI = I_ext  :amp\nI_ext  :amp",
+  "parameters": {
+   "Alpha_NMDA": 0.062,
+   "Beta_NMDA": 3.57,
+   "C": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 2e-10
+   },
+   "DeltaA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.005
+   },
+   "DeltaT": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.002
+   },
+   "EA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "EL": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "E_AMPA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Ca": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.136
+   },
+   "E_GABA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_K": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_NMDA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "Gamma_NMDA": 0.0,
+   "Mg_con": 1.0,
+   "VA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.04
+   },
+   "VD": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.04
+   },
+   "Vr": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "Vth": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.05
+   },
+   "delta_gA": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1e-08
+   },
+   "gAmax": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1e-08
+   },
+   "gL": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1e-08
+   },
+   "tauA": {
+    "dim": "s",
+    "value": 0.2
+   }
+  }
+ }
+}

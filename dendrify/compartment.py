@@ -148,7 +148,7 @@ class Compartment:
     model : str, optional
         A keyword for accessing Dendrify's library models. Available options:
         ``'passive'`` (default), ``'leakyIF'``, ``'adaptiveIF'``, ``'adex'``,
-        ``'cadIF'``. To customise a model, start from one of these and use
+        ``'cadex'``, ``'cadIF'``. To customise a model, start from one of these and use
         :meth:`add_equations` / :meth:`replace_equations`.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         A compartment's length.
@@ -623,7 +623,7 @@ class Soma(Compartment):
     model : str, optional
         A keyword for accessing Dendrify's library models. Available options:
         ``'leakyIF'`` (default), ``'passive'``, ``'adaptiveIF'``, ``'adex'``,
-        ``'cadIF'``. To customise a model, start from one of these and use
+        ``'cadex'``, ``'cadIF'``. To customise a model, start from one of these and use
         :meth:`add_equations` / :meth:`replace_equations`.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         A compartment's length.
@@ -704,7 +704,7 @@ class Dendrite(Compartment):
     model : str, optional
         A keyword for accessing Dendrify's library models. Dendritic compartments
         are by default set to ``'passive'``. Available options: ``'passive'``,
-        ``'leakyIF'``, ``'adaptiveIF'``, ``'adex'``, ``'cadIF'``.
+        ``'leakyIF'``, ``'adaptiveIF'``, ``'adex'``, ``'cadex'``, ``'cadIF'``.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         A compartment's length.
     diameter : ~brian2.units.fundamentalunits.Quantity, optional

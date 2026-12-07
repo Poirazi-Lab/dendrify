@@ -756,7 +756,7 @@ class PointNeuronModel:
     model : str, optional
         A keyword for accessing Dendrify's library models. Available options:
         ``'leakyIF'`` (default), ``'passive'``, ``'adaptiveIF'``, ``'adex'``,
-        ``'cadIF'``. To customise a model, start from one of these and use
+        ``'cadex'``, ``'cadIF'``. To customise a model, start from one of these and use
         :meth:`add_equations`.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         The point neuron's length.
@@ -833,24 +833,10 @@ class PointNeuronModel:
             self._params = {**defaults, **(self._params or {})}
 
 
-    def add_equations(self, eqs: str):
-        """
-        Adds custom equations to a compartment.
-
-        Parameters
-        ----------
-        eqs : str
-            A string of Brian-compatible equations to be added to the compartment.
-        """
-        if eqs in self._equations:
-            logger.warning("The equations you are trying to add already exist in the compartment.")
-        else:
-            self._equations += '\n' + eqs
-
-
     def replace_equations(self, eqs_old: str, eqs_new: str):
         """
-        Replaces existing equations with custom ones.
+        Replaces existing equations with custom ones, in the model equations
+        and in equations added with :meth:`add_equations`.
 
         Parameters
         ----------
@@ -859,15 +845,17 @@ class PointNeuronModel:
         eqs_new : str
             The custom equations.
         """
-        eqs_found = False
+        found = False
         if eqs_old in self._equations:
             self._equations = self._equations.replace(eqs_old, eqs_new)
-            eqs_found = True
-        if not eqs_found:
+            found = True
+        if self._extra_equations and eqs_old in self._extra_equations:
+            self._extra_equations = self._extra_equations.replace(eqs_old, eqs_new)
+            found = True
+        if not found:
             logger.warning(
                 "The equations to be replaced are not found in the model."
             )
-
 
     def synapse(self,
                 channel: str,
@@ -980,7 +968,11 @@ class PointNeuronModel:
         eqs : str
             A string of Brian-compatible equations.
         """
-        if not self._extra_equations:
+        if eqs in self.equations:
+            logger.warning(
+                "The equations you are trying to add already exist in the model."
+            )
+        elif not self._extra_equations:
             self._extra_equations = f"{eqs}"
         else:
             self._extra_equations += f"\n{eqs}"

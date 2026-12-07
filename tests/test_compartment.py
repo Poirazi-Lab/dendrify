@@ -9,7 +9,7 @@ from helpers import assert_quantity_close
 from dendrify import Compartment, Dendrite, Soma
 from dendrify.utils import DimensionlessCompartmentError, DuplicateEquationsError
 
-MEMBRANE_MODELS = ['passive', 'leakyIF', 'adaptiveIF', 'adex', 'cadIF']
+from dendrify.equations import MEMBRANE_MODELS  # noqa: E402
 
 
 def comp(cls=Soma, name='soma', **kw):
@@ -246,5 +246,18 @@ def test_cadif_in_several_compartments():
     m = NeuronModel([(soma, dend, 10*nS)], v_rest=-65*mV)
     m.add_params({f'{k}_{c}': v for c in ('soma', 'dend') for k, v in
                   {'EA': -70*mV, 'gAmax': 1*nS, 'tauA': 100*ms}.items()})
+    g = m.make_neurongroup(1, method='euler')
+    b.Network(g).run(1*ms)
+
+
+def test_cadex_in_several_compartments():
+    import brian2 as b
+    from dendrify import NeuronModel
+    soma = Soma('soma', model='cadex', cm_abs=200*pF, gl_abs=10*nS)
+    dend = Dendrite('dend', model='cadex', cm_abs=50*pF, gl_abs=2.5*nS)
+    m = NeuronModel([(soma, dend, 10*nS)], v_rest=-70*mV)
+    m.add_params({f'{k}_{c}': v for c in ('soma', 'dend') for k, v in
+                  {'Vth': -50*mV, 'DeltaT': 2*mV, 'tauA': 200*ms, 'gAmax': 10*nS,
+                   'DeltaA': 5*mV, 'EA': -70*mV, 'VA': -40*mV}.items()})
     g = m.make_neurongroup(1, method='euler')
     b.Network(g).run(1*ms)

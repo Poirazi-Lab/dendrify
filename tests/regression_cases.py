@@ -191,6 +191,41 @@ def case_point_lif_inhibition():
             "arrays": {**traces(M, ['V', 'I_GABA_inh']), **spikes(S)}}
 
 
+
+CADEX_PARAMS = {'Vth': -50*mV, 'DeltaT': 2*mV, 'tauA': 200*ms, 'gAmax': 10*nS,
+                'delta_gA': 10*nS, 'DeltaA': 5*mV, 'EA': -70*mV, 'VA': -40*mV,
+                'VD': -40*mV, 'Vr': -70*mV}
+
+
+def case_point_cadex():
+    """examples_new/point_cadex.py (free and clamped V during refractoriness)"""
+    models, arrays = {}, {}
+    groups = []
+    for label, clamp in (('free', False), ('clamped', True)):
+        model = PointNeuronModel(model='cadex', cm_abs=200*pF, gl_abs=10*nS,
+                                 v_rest=-70*mV)
+        if clamp:
+            model.replace_equations(':volt', ':volt (unless refractory)')
+        model.add_params(CADEX_PARAMS)
+        neuron = model.make_neurongroup(N=1, threshold='V>VD',
+                                        reset='V=Vr; gA+=delta_gA',
+                                        refractory=5*ms, method='euler')
+        M = StateMonitor(neuron, ['V', 'gA'], record=True)
+        S = SpikeMonitor(neuron)
+        models[label] = describe(model)
+        groups.append((label, neuron, M, S))
+    net = Network(*[obj for _, *objs in groups for obj in objs])
+    net.run(20*ms)
+    for _, neuron, _, _ in groups:
+        neuron.I_ext = 1.2*nA
+    net.run(300*ms)
+    for _, neuron, _, _ in groups:
+        neuron.I_ext = 0*nA
+    net.run(100*ms)
+    for label, _, M, S in groups:
+        arrays.update({**traces(M, ['V', 'gA'], f'{label}_'), **spikes(S, f'{label}_')})
+    return {"models": models, "arrays": arrays}
+
 # --------------------------------------------------------------------------- #
 # Multi-compartment cases
 # --------------------------------------------------------------------------- #

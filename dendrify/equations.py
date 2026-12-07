@@ -4,7 +4,7 @@
 
 # Membrane models that can be passed as `model=` to Compartment/Soma/Dendrite
 # and PointNeuronModel.
-MEMBRANE_MODELS = ('adex', 'adaptiveIF', 'cadIF', 'leakyIF', 'passive')
+MEMBRANE_MODELS = ('adex', 'adaptiveIF', 'cadex', 'cadIF', 'leakyIF', 'passive')
 
 # Synaptic channels accepted by `synapse()`.
 SYNAPTIC_CHANNELS = ('AMPA', 'NMDA', 'GABA')
@@ -20,7 +20,8 @@ def model_defaults(model: str, suffix: str) -> dict:
     return {}
 
 library = {
-    # Conductance exponential integrate & fire:
+    # Conductance-based adaptive exponential integrate & fire (CAdEx;
+    # Gorski, Depannemaecker & Destexhe 2021, doi:10.1162/neco_a_01342):
     'cadex': ('dV{0}/dt = (gL{0} * (EL{0}-V{0}) + gL{0}*DeltaT{0}*exp((V{0}-Vth{0})/DeltaT{0}) + I{0} + gA{0}*(EA{0} - V{0})) / C{0}  :volt\n'
              'dgA{0}/dt = (-gA{0} + gAmax{0}/(exp((-V{0} + VA{0})/DeltaA{0}) + 1))/tauA{0} : siemens\n'
              'I{0} = I_ext{0}  :amp\n'
@@ -87,7 +88,8 @@ library = {
 }
 
 library_point = {
-    # Conductance exponential integrate & fire:
+    # Conductance-based adaptive exponential integrate & fire (CAdEx;
+    # Gorski, Depannemaecker & Destexhe 2021, doi:10.1162/neco_a_01342):
     'cadex': ('dV/dt = (gL * (EL-V) + gL*DeltaT*exp((V-Vth)/DeltaT) + I + gA*(EA - V)) / C  :volt\n'
              'dgA/dt = (-gA + gAmax/(exp((-V + VA)/DeltaA) + 1))/tauA : siemens\n'
              'I = I_ext  :amp\n'
