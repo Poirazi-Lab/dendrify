@@ -17,7 +17,7 @@ import re
 from copy import deepcopy
 from typing import List, Optional, Tuple, Union
 
-from brian2 import NeuronGroup, Synapses
+from brian2 import NeuronGroup
 from brian2.units import Quantity, ms, pA, second, volt
 
 from .compartment import Compartment, Dendrite, Soma, synapse_template_key
@@ -378,9 +378,9 @@ class NeuronModel:
                          ) -> Union[NeuronGroup, Tuple]:
         """
         Returns a Brian2 NeuronGroup object from a NeuronModel. If a second
-        reset is provided, it also returns a Synapses object to implement
-        somatic action potentials with a more realistic shape which also unlocks 
-        dendritic backpropagation. This method can also take all parameters that
+        reset is provided, it also returns the object that applies it, to
+        implement somatic action potentials with a more realistic shape which
+        also unlocks dendritic backpropagation. This method can also take all parameters that
         are accepted by Brian's
         :doc:`NeuronGroup <brian2:reference/brian2.groups.neurongroup.NeuronGroup>`.
 
@@ -405,7 +405,10 @@ class NeuronModel:
             evaluating to a boolean value, given the condition under which the
             neuron stays refractory after a spike (e.g. ``'v > -20*mV'``).
         second_reset : str, optional
-            Option to include a second reset for more realistic somatic spikes.
+            Code executed ``spike_width`` after each somatic spike (e.g.
+            ``'V_soma = -55*mV'``), for more realistic somatic spikes: ``reset``
+            sets the spike peak and ``second_reset`` the post-spike voltage.
+            Requires ``refractory`` to be at least ``spike_width``.
         spike_width : Quantity, optional
             The time interval between the two resets.
         init_rest : bool, optional
@@ -424,7 +427,10 @@ class NeuronModel:
         -------
         Union[NeuronGroup, Tuple]
             If no second reset is added, it returns a NeuronGroup object.
-            Otherwise, it returns a tuple of (NeuronGroup, Synapses) objects.
+            Otherwise, it returns a tuple ``(NeuronGroup, ap_reset)``, where
+            ``ap_reset`` is the object that applies the second reset. It is
+            already part of the group, so adding it to a ``Network`` is
+            optional (and harmless).
         """
 
         use_second_reset = second_reset is not None or spike_width is not None
@@ -448,6 +454,16 @@ class NeuronModel:
 
         equations = self.equations
         namespace = self._resolved_parameters(warn=True)
+        events = dict(self.events)
+        if use_second_reset:
+            # The second reset is a custom event of the group itself: it fires
+            # exactly spike_width after each spike (Brian's lastspike).
+            if 'spike_width_second_reset' in namespace:
+                raise ValueError("'spike_width_second_reset' is reserved for "
+                                 "the second reset; please rename it.")
+            namespace['spike_width_second_reset'] = spike_width
+            events['second_reset'] = ('timestep(t - lastspike, dt) == '
+                                      'timestep(spike_width_second_reset, dt)')
         _check_noise_method(equations, method)
         _report_missing(equations, namespace,
                         [f'{var}_{comp.name}' for comp in self._compartments
@@ -459,7 +475,7 @@ class NeuronModel:
                             reset=reset,
                             refractory=refractory,
                             model=equations,
-                            events=self.events,
+                            events=events,
                             namespace=namespace,
                             **kwargs)
 
@@ -491,11 +507,9 @@ class NeuronModel:
         ap_reset = None
         if use_second_reset:
             _check_assignments(second_reset, group.variables, 'second_reset')
-            ap_reset = Synapses(group, group,
-                                on_pre=second_reset,
-                                delay=spike_width,
-                                namespace=namespace)
-            ap_reset.connect(j='i')
+            # Part of the group: adding it to a Network as well is harmless,
+            # so existing scripts (Network(neuron, ap_reset, ...)) still work.
+            ap_reset = group.run_on_event('second_reset', second_reset)
 
         return (group, ap_reset) if ap_reset is not None else group
 
