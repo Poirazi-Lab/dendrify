@@ -144,3 +144,6 @@ bench_test.py
 test2.py
 examples_new/val_tau.py
 cadex.py
+
+# Local Claude instructions (never commit)
+CLAUDE.md

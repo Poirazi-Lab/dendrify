@@ -1,0 +1,173 @@
+{
+ "backprop": {
+  "equations": "dV_soma/dt = (gL_soma * (EL_soma-V_soma) + I_soma) / C_soma  :volt\nI_soma = I_ext_soma + I_trunk_soma   :amp\nI_ext_soma  :amp\nI_trunk_soma = (V_trunk-V_soma) * g_trunk_soma  :amp\n\ndV_trunk/dt = (gL_trunk * (EL_trunk-V_trunk) + I_trunk) / C_trunk  :volt\nI_trunk = I_ext_trunk + I_prox_trunk  + I_soma_trunk  + I_rise_Na_trunk + I_fall_Na_trunk  :amp\nI_ext_trunk  :amp\nI_rise_Na_trunk = g_rise_Na_trunk * (E_rise_Na-V_trunk)  :amp\nI_fall_Na_trunk = g_fall_Na_trunk * (E_fall_Na-V_trunk)  :amp\ng_rise_Na_trunk = g_rise_max_Na_trunk * int(t_in_timesteps <= spiketime_Na_trunk + duration_rise_Na_trunk) * gate_Na_trunk :siemens\ng_fall_Na_trunk = g_fall_max_Na_trunk * int(t_in_timesteps <= spiketime_Na_trunk + offset_fall_Na_trunk + duration_fall_Na_trunk) * int(t_in_timesteps >= spiketime_Na_trunk + offset_fall_Na_trunk) *  gate_Na_trunk :siemens\nspiketime_Na_trunk  :1\ngate_Na_trunk  :1\nI_soma_trunk = (V_soma-V_trunk) * g_soma_trunk  :amp\nI_prox_trunk = (V_prox-V_trunk) * g_prox_trunk  :amp\n\ndV_prox/dt = (gL_prox * (EL_prox-V_prox) + I_prox) / C_prox  :volt\nI_prox = I_ext_prox + I_dist_prox  + I_trunk_prox  + I_rise_Na_prox + I_fall_Na_prox  :amp\nI_ext_prox  :amp\nI_rise_Na_prox = g_rise_Na_prox * (E_rise_Na-V_prox)  :amp\nI_fall_Na_prox = g_fall_Na_prox * (E_fall_Na-V_prox)  :amp\ng_rise_Na_prox = g_rise_max_Na_prox * int(t_in_timesteps <= spiketime_Na_prox + duration_rise_Na_prox) * gate_Na_prox :siemens\ng_fall_Na_prox = g_fall_max_Na_prox * int(t_in_timesteps <= spiketime_Na_prox + offset_fall_Na_prox + duration_fall_Na_prox) * int(t_in_timesteps >= spiketime_Na_prox + offset_fall_Na_prox) *  gate_Na_prox :siemens\nspiketime_Na_prox  :1\ngate_Na_prox  :1\nI_trunk_prox = (V_trunk-V_prox) * g_trunk_prox  :amp\nI_dist_prox = (V_dist-V_prox) * g_dist_prox  :amp\n\ndV_dist/dt = (gL_dist * (EL_dist-V_dist) + I_dist) / C_dist  :volt\nI_dist = I_ext_dist + I_prox_dist  + I_rise_Na_dist + I_fall_Na_dist  :amp\nI_ext_dist  :amp\nI_rise_Na_dist = g_rise_Na_dist * (E_rise_Na-V_dist)  :amp\nI_fall_Na_dist = g_fall_Na_dist * (E_fall_Na-V_dist)  :amp\ng_rise_Na_dist = g_rise_max_Na_dist * int(t_in_timesteps <= spiketime_Na_dist + duration_rise_Na_dist) * gate_Na_dist :siemens\ng_fall_Na_dist = g_fall_max_Na_dist * int(t_in_timesteps <= spiketime_Na_dist + offset_fall_Na_dist + duration_fall_Na_dist) * int(t_in_timesteps >= spiketime_Na_dist + offset_fall_Na_dist) *  gate_Na_dist :siemens\nspiketime_Na_dist  :1\ngate_Na_dist  :1\nI_prox_dist = (V_prox-V_dist) * g_prox_dist  :amp",
+  "event_actions": {
+   "spike_Na_dist": "spiketime_Na_dist = t_in_timesteps; gate_Na_dist = 1",
+   "spike_Na_prox": "spiketime_Na_prox = t_in_timesteps; gate_Na_prox = 1",
+   "spike_Na_trunk": "spiketime_Na_trunk = t_in_timesteps; gate_Na_trunk = 1"
+  },
+  "events": {
+   "spike_Na_dist": "V_dist >= Vth_Na_dist and t_in_timesteps >= spiketime_Na_dist + refractory_Na_dist * gate_Na_dist",
+   "spike_Na_prox": "V_prox >= Vth_Na_prox and t_in_timesteps >= spiketime_Na_prox + refractory_Na_prox * gate_Na_prox",
+   "spike_Na_trunk": "V_trunk >= Vth_Na_trunk and t_in_timesteps >= spiketime_Na_trunk + refractory_Na_trunk * gate_Na_trunk"
+  },
+  "parameters": {
+   "Alpha_NMDA": 0.062,
+   "Beta_NMDA": 3.57,
+   "C_dist": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 6.597344572538563e-12
+   },
+   "C_prox": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 1.3194689145077126e-11
+   },
+   "C_soma": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 5.4977871437821366e-11
+   },
+   "C_trunk": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 3.298672286269281e-11
+   },
+   "EL_dist": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.065
+   },
+   "EL_prox": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.065
+   },
+   "EL_soma": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.065
+   },
+   "EL_trunk": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.065
+   },
+   "E_AMPA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Ca": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.136
+   },
+   "E_GABA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_K": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_NMDA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "E_fall_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_rise_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "Gamma_NMDA": 0.0,
+   "Mg_con": 1.0,
+   "Vth_Na_dist": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.035
+   },
+   "Vth_Na_prox": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.035
+   },
+   "Vth_Na_trunk": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.035
+   },
+   "duration_fall_Na_dist": 24.0,
+   "duration_fall_Na_prox": 24.0,
+   "duration_fall_Na_trunk": 24.0,
+   "duration_rise_Na_dist": 12.0,
+   "duration_rise_Na_prox": 12.0,
+   "duration_rise_Na_trunk": 12.0,
+   "gL_dist": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2.6389378290154253e-10
+   },
+   "gL_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 5.277875658030851e-10
+   },
+   "gL_soma": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2.199114857512855e-09
+   },
+   "gL_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.3194689145077126e-09
+   },
+   "g_dist_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2e-09
+   },
+   "g_fall_max_Na_dist": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2.4e-09
+   },
+   "g_fall_max_Na_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 5.7000000000000006e-09
+   },
+   "g_fall_max_Na_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.4000000000000001e-08
+   },
+   "g_prox_dist": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2e-09
+   },
+   "g_prox_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 6.000000000000001e-09
+   },
+   "g_rise_max_Na_dist": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 3.7000000000000005e-09
+   },
+   "g_rise_max_Na_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 9.000000000000001e-09
+   },
+   "g_rise_max_Na_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2.2000000000000002e-08
+   },
+   "g_soma_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.5000000000000002e-08
+   },
+   "g_trunk_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 6.000000000000001e-09
+   },
+   "g_trunk_soma": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.5000000000000002e-08
+   },
+   "offset_fall_Na_dist": 2.0,
+   "offset_fall_Na_prox": 2.0,
+   "offset_fall_Na_trunk": 2.0,
+   "refractory_Na_dist": 50.0,
+   "refractory_Na_prox": 50.0,
+   "refractory_Na_trunk": 50.0
+  }
+ }
+}

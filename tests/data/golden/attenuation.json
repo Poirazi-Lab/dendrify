@@ -1,0 +1,216 @@
+{
+ "half_cylinders": {
+  "equations": "dV_soma/dt = (gL_soma * (EL_soma-V_soma) + I_soma) / C_soma  :volt\nI_soma = I_ext_soma + I_trunk_soma   :amp\nI_ext_soma  :amp\nI_trunk_soma = (V_trunk-V_soma) * g_trunk_soma  :amp\n\ndV_trunk/dt = (gL_trunk * (EL_trunk-V_trunk) + I_trunk) / C_trunk  :volt\nI_trunk = I_ext_trunk + I_prox_trunk  + I_soma_trunk   :amp\nI_ext_trunk  :amp\nI_soma_trunk = (V_soma-V_trunk) * g_soma_trunk  :amp\nI_prox_trunk = (V_prox-V_trunk) * g_prox_trunk  :amp\n\ndV_prox/dt = (gL_prox * (EL_prox-V_prox) + I_prox) / C_prox  :volt\nI_prox = I_ext_prox + I_dist_prox  + I_trunk_prox   :amp\nI_ext_prox  :amp\nI_trunk_prox = (V_trunk-V_prox) * g_trunk_prox  :amp\nI_dist_prox = (V_dist-V_prox) * g_dist_prox  :amp\n\ndV_dist/dt = (gL_dist * (EL_dist-V_dist) + I_dist) / C_dist  :volt\nI_dist = I_ext_dist + I_prox_dist   :amp\nI_ext_dist  :amp\nI_prox_dist = (V_prox-V_dist) * g_prox_dist  :amp",
+  "event_actions": {},
+  "events": {},
+  "parameters": {
+   "Alpha_NMDA": 0.062,
+   "Beta_NMDA": 3.57,
+   "C_dist": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 3.1415926535897923e-12
+   },
+   "C_prox": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 3.76991118430775e-12
+   },
+   "C_soma": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 1.9634954084936205e-11
+   },
+   "C_trunk": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 4.712388980384689e-12
+   },
+   "EL_dist": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "EL_prox": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "EL_soma": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "EL_trunk": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "E_AMPA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Ca": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.136
+   },
+   "E_GABA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_K": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_NMDA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "Gamma_NMDA": 0.0,
+   "Mg_con": 1.0,
+   "gL_dist": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.5707963267948962e-10
+   },
+   "gL_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.8849555921538754e-10
+   },
+   "gL_soma": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 9.817477042468101e-10
+   },
+   "gL_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2.356194490192344e-10
+   },
+   "g_dist_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2.317568351008864e-09
+   },
+   "g_prox_dist": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2.317568351008864e-09
+   },
+   "g_prox_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 3.448089497842457e-09
+   },
+   "g_soma_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 8.827784332322205e-09
+   },
+   "g_trunk_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 3.448089497842457e-09
+   },
+   "g_trunk_soma": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 8.827784332322205e-09
+   }
+  }
+ },
+ "mixed_coupling": {
+  "equations": "dV_soma/dt = (gL_soma * (EL_soma-V_soma) + I_soma) / C_soma  :volt\nI_soma = I_ext_soma + I_trunk_soma   :amp\nI_ext_soma  :amp\nI_trunk_soma = (V_trunk-V_soma) * g_trunk_soma  :amp\n\ndV_trunk/dt = (gL_trunk * (EL_trunk-V_trunk) + I_trunk) / C_trunk  :volt\nI_trunk = I_ext_trunk + I_prox_trunk  + I_soma_trunk   :amp\nI_ext_trunk  :amp\nI_soma_trunk = (V_soma-V_trunk) * g_soma_trunk  :amp\nI_prox_trunk = (V_prox-V_trunk) * g_prox_trunk  :amp\n\ndV_prox/dt = (gL_prox * (EL_prox-V_prox) + I_prox) / C_prox  :volt\nI_prox = I_ext_prox + I_dist_prox  + I_trunk_prox   :amp\nI_ext_prox  :amp\nI_trunk_prox = (V_trunk-V_prox) * g_trunk_prox  :amp\nI_dist_prox = (V_dist-V_prox) * g_dist_prox  :amp\n\ndV_dist/dt = (gL_dist * (EL_dist-V_dist) + I_dist) / C_dist  :volt\nI_dist = I_ext_dist + I_prox_dist   :amp\nI_ext_dist  :amp\nI_prox_dist = (V_prox-V_dist) * g_prox_dist  :amp",
+  "event_actions": {},
+  "events": {},
+  "parameters": {
+   "Alpha_NMDA": 0.062,
+   "Beta_NMDA": 3.57,
+   "C_dist": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 9.424777960769378e-12
+   },
+   "C_prox": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 1.1309733552923252e-11
+   },
+   "C_soma": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 3.926990816987241e-11
+   },
+   "C_trunk": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 1.4137166941154066e-11
+   },
+   "EL_dist": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "EL_prox": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "EL_soma": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "EL_trunk": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.07
+   },
+   "E_AMPA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Ca": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.136
+   },
+   "E_GABA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_K": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_NMDA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "Gamma_NMDA": 0.0,
+   "Mg_con": 1.0,
+   "gL_dist": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 4.712388980384689e-10
+   },
+   "gL_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 5.654866776461626e-10
+   },
+   "gL_soma": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.9634954084936203e-09
+   },
+   "gL_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 7.068583470577033e-10
+   },
+   "g_dist_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 5e-09
+   },
+   "g_prox_dist": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 5e-09
+   },
+   "g_prox_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 9.194905327579884e-09
+   },
+   "g_soma_trunk": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.1780972450961727e-08
+   },
+   "g_trunk_prox": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 9.194905327579884e-09
+   },
+   "g_trunk_soma": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.1780972450961727e-08
+   }
+  }
+ }
+}

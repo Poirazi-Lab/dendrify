@@ -1,0 +1,115 @@
+{
+ "amplification": {
+  "equations": "dV_soma/dt = (gL_soma * (EL_soma-V_soma) + I_soma) / C_soma  :volt\nI_soma = I_ext_soma + I_dend_soma   :amp\nI_ext_soma  :amp\nI_dend_soma = (V_dend-V_soma) * g_dend_soma  :amp\n\ndV_dend/dt = (gL_dend * (EL_dend-V_dend) + I_dend) / C_dend  :volt\nI_dend = I_ext_dend + I_soma_dend  + I_rise_Na_dend + I_fall_Na_dend + I_NMDA_x_dend + I_AMPA_x_dend  :amp\nI_ext_dend  :amp\nI_AMPA_x_dend = g_AMPA_x_dend * (E_AMPA-V_dend) * s_AMPA_x_dend * w_AMPA_x_dend  :amp\nds_AMPA_x_dend/dt = -s_AMPA_x_dend / t_AMPA_decay_x_dend  :1\nI_NMDA_x_dend = g_NMDA_x_dend * (E_NMDA-V_dend) * s_NMDA_x_dend / (1 + Mg_con * exp(-Alpha_NMDA*(V_dend/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_x_dend  :amp\nds_NMDA_x_dend/dt = -s_NMDA_x_dend/t_NMDA_decay_x_dend  :1\nI_rise_Na_dend = g_rise_Na_dend * (E_rise_Na-V_dend)  :amp\nI_fall_Na_dend = g_fall_Na_dend * (E_fall_Na-V_dend)  :amp\ng_rise_Na_dend = g_rise_max_Na_dend * int(t_in_timesteps <= spiketime_Na_dend + duration_rise_Na_dend) * gate_Na_dend :siemens\ng_fall_Na_dend = g_fall_max_Na_dend * int(t_in_timesteps <= spiketime_Na_dend + offset_fall_Na_dend + duration_fall_Na_dend) * int(t_in_timesteps >= spiketime_Na_dend + offset_fall_Na_dend) *  gate_Na_dend :siemens\nspiketime_Na_dend  :1\ngate_Na_dend  :1\nI_soma_dend = (V_soma-V_dend) * g_soma_dend  :amp",
+  "event_actions": {
+   "spike_Na_dend": "spiketime_Na_dend = t_in_timesteps; gate_Na_dend = 1"
+  },
+  "events": {
+   "spike_Na_dend": "V_dend >= Vth_Na_dend and t_in_timesteps >= spiketime_Na_dend + refractory_Na_dend * gate_Na_dend"
+  },
+  "parameters": {
+   "Alpha_NMDA": 0.062,
+   "Beta_NMDA": 3.57,
+   "C_dend": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 5e-11
+   },
+   "C_soma": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 2e-10
+   },
+   "EL_dend": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.06
+   },
+   "EL_soma": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.06
+   },
+   "E_AMPA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Ca": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.136
+   },
+   "E_GABA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_K": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_NMDA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "E_fall_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_rise_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "Gamma_NMDA": 0.0,
+   "Mg_con": 1.0,
+   "Vth_Na_dend": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.035
+   },
+   "duration_fall_Na_dend": 24.0,
+   "duration_rise_Na_dend": 12.0,
+   "gL_dend": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 2.5e-09
+   },
+   "gL_soma": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1e-08
+   },
+   "g_AMPA_x_dend": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 3.0000000000000004e-09
+   },
+   "g_NMDA_x_dend": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 3.0000000000000004e-09
+   },
+   "g_dend_soma": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.5000000000000002e-08
+   },
+   "g_fall_max_Na_dend": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.4000000000000001e-08
+   },
+   "g_rise_max_Na_dend": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 3.0000000000000004e-08
+   },
+   "g_soma_dend": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 1.5000000000000002e-08
+   },
+   "offset_fall_Na_dend": 2.0,
+   "refractory_Na_dend": 50.0,
+   "t_AMPA_decay_x_dend": {
+    "dim": "s",
+    "value": 0.002
+   },
+   "t_NMDA_decay_x_dend": {
+    "dim": "s",
+    "value": 0.06
+   },
+   "w_AMPA_x_dend": 1.0,
+   "w_NMDA_x_dend": 1.0
+  }
+ }
+}

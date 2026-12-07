@@ -1,0 +1,89 @@
+{
+ "adex_syn": {
+  "equations": "dV/dt = (gL * (EL-V) + gL*DeltaT*exp((V-Vth)/DeltaT) + I - w) / C  :volt\ndw/dt = (a * (V-EL) -w) / tauw  :amp\nI = I_ext + I_NMDA_x + I_AMPA_x  :amp\nI_ext  :amp\nI_AMPA_x = g_AMPA_x * (E_AMPA-V) * s_AMPA_x * w_AMPA_x  :amp\nds_AMPA_x/dt = -s_AMPA_x / t_AMPA_decay_x  :1\nI_NMDA_x = g_NMDA_x * (E_NMDA-V) * s_NMDA_x / (1 + Mg_con * exp(-Alpha_NMDA*(V/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_x  :amp\nds_NMDA_x/dt = -s_NMDA_x/t_NMDA_decay_x  :1",
+  "parameters": {
+   "Alpha_NMDA": 0.062,
+   "Beta_NMDA": 3.57,
+   "C": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 2.81e-10
+   },
+   "DeltaT": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.002
+   },
+   "EL": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.0706
+   },
+   "E_AMPA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Ca": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.136
+   },
+   "E_GABA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_K": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_NMDA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "Gamma_NMDA": 0.0,
+   "Mg_con": 1.0,
+   "Vr": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.0706
+   },
+   "Vth": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.0504
+   },
+   "a": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 4e-09
+   },
+   "b": {
+    "dim": "A",
+    "value": 8.05e-11
+   },
+   "gL": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 3.0000000000000004e-08
+   },
+   "g_AMPA_x": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 5e-10
+   },
+   "g_NMDA_x": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 5e-10
+   },
+   "t_AMPA_decay_x": {
+    "dim": "s",
+    "value": 0.002
+   },
+   "t_NMDA_decay_x": {
+    "dim": "s",
+    "value": 0.05
+   },
+   "tauw": {
+    "dim": "s",
+    "value": 0.14400000000000002
+   },
+   "w_AMPA_x": 1.0,
+   "w_NMDA_x": 1.0
+  }
+ }
+}

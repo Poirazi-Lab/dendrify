@@ -1,0 +1,83 @@
+{
+ "adex_noise": {
+  "equations": "dV/dt = (gL * (EL-V) + gL*DeltaT*exp((V-Vth)/DeltaT) + I - w) / C  :volt\ndw/dt = (a * (V-EL) -w) / tauw  :amp\nI = I_ext + I_noise  :amp\nI_ext  :amp\ndI_noise/dt = (mean_noise-I_noise) / tau_noise + sigma_noise * (sqrt(2/(tau_noise*dt)) * randn()) :amp",
+  "parameters": {
+   "Alpha_NMDA": 0.062,
+   "Beta_NMDA": 3.57,
+   "C": {
+    "dim": "m^-2 kg^-1 s^4 A^2",
+    "value": 2.81e-10
+   },
+   "DeltaT": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.002
+   },
+   "EL": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.0706
+   },
+   "E_AMPA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Ca": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.136
+   },
+   "E_GABA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_K": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
+   "E_NMDA": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.0
+   },
+   "E_Na": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": 0.07
+   },
+   "Gamma_NMDA": 0.0,
+   "Mg_con": 1.0,
+   "Vr": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.0706
+   },
+   "Vth": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.0504
+   },
+   "a": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 4e-09
+   },
+   "b": {
+    "dim": "A",
+    "value": 8.05e-11
+   },
+   "gL": {
+    "dim": "m^-2 kg^-1 s^3 A^2",
+    "value": 3.0000000000000004e-08
+   },
+   "mean_noise": {
+    "dim": "A",
+    "value": 5e-11
+   },
+   "sigma_noise": {
+    "dim": "A",
+    "value": 3e-10
+   },
+   "tau_noise": {
+    "dim": "s",
+    "value": 0.002
+   },
+   "tauw": {
+    "dim": "s",
+    "value": 0.14400000000000002
+   }
+  }
+ }
+}
