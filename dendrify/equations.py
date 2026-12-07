@@ -7,7 +7,9 @@
 MEMBRANE_MODELS = ('adex', 'adaptiveIF', 'cadex', 'cadIF', 'leakyIF', 'passive')
 
 # Synaptic channels accepted by `synapse()`.
-SYNAPTIC_CHANNELS = ('AMPA', 'NMDA', 'GABA')
+SYNAPTIC_CHANNELS = ('AMPA', 'NMDA', 'GABA', 'GABA_A', 'GABA_B')
+# 'GABA' and 'GABA_A' are the same model; 'GABA_A' has its own variable names
+# and reversal potential (E_GABA_A).
 
 # Parameters that some library models need and that get a default value.
 # 'gamma_A' is the steepness of the subthreshold adaptation of 'cadIF'.
@@ -73,6 +75,28 @@ library = {
     'GABA_rd': ('I_GABA_{1}_{0} = g_GABA_{1}_{0} * (E_GABA-V_{0}) * x_GABA_{1}_{0} * w_GABA_{1}_{0}  :amp\n'
                 'dx_GABA_{1}_{0}/dt = (-x_GABA_{1}_{0}/t_GABA_decay_{1}_{0}) + s_GABA_{1}_{0}/ms  :1\n'
                 'ds_GABA_{1}_{0}/dt = -s_GABA_{1}_{0} / t_GABA_rise_{1}_{0}  :1'),
+
+    # GABA_B (Gerstner et al. 2014, Neuronal Dynamics, Eq. 3.3). The
+    # conductance kernel of one spike is
+    #     K(t) = [1 - exp(-t/t_rise)] * [a*exp(-t/t_decay) + (1-a)*exp(-t/t_decay_slow)]
+    # and kernels of successive spikes add up. The impulse variable s (the one
+    # incremented on a presynaptic spike) drives linear filters whose sum
+    # equals K(t) exactly:
+    #     x = exp(-t/t_decay) - exp(-t/tf)               (1/tf = 1/t_rise + 1/t_decay)
+    #     y = exp(-t/t_decay_slow) - exp(-t/tf)
+    #     z = exp(-t/ts) - exp(-t/tf)                    (1/ts = 1/t_rise + 1/t_decay_slow)
+    #     K = a*x + (1-a)*(y - z)
+    # Single decay (a = 1):
+    'GABA_B': ('I_GABA_B_{1}_{0} = g_GABA_B_{1}_{0} * (E_GABA_B-V_{0}) * x_GABA_B_{1}_{0} * w_GABA_B_{1}_{0}  :amp\n'
+               'dx_GABA_B_{1}_{0}/dt = -x_GABA_B_{1}_{0}/t_GABA_B_decay_{1}_{0} + s_GABA_B_{1}_{0}/t_GABA_B_rise_{1}_{0}  :1\n'
+               'ds_GABA_B_{1}_{0}/dt = -s_GABA_B_{1}_{0} * (1/t_GABA_B_rise_{1}_{0} + 1/t_GABA_B_decay_{1}_{0})  :1'),
+
+    # Fast and slow decay:
+    'GABA_B_slow': ('I_GABA_B_{1}_{0} = g_GABA_B_{1}_{0} * (E_GABA_B-V_{0}) * (frac_GABA_B_{1}_{0}*x_GABA_B_{1}_{0} + (1-frac_GABA_B_{1}_{0})*(y_GABA_B_{1}_{0} - z_GABA_B_{1}_{0})) * w_GABA_B_{1}_{0}  :amp\n'
+                    'dx_GABA_B_{1}_{0}/dt = -x_GABA_B_{1}_{0}/t_GABA_B_decay_{1}_{0} + s_GABA_B_{1}_{0}/t_GABA_B_rise_{1}_{0}  :1\n'
+                    'dy_GABA_B_{1}_{0}/dt = -y_GABA_B_{1}_{0}/t_GABA_B_decay_slow_{1}_{0} + s_GABA_B_{1}_{0} * (1/t_GABA_B_rise_{1}_{0} + 1/t_GABA_B_decay_{1}_{0} - 1/t_GABA_B_decay_slow_{1}_{0})  :1\n'
+                    'dz_GABA_B_{1}_{0}/dt = -z_GABA_B_{1}_{0} * (1/t_GABA_B_rise_{1}_{0} + 1/t_GABA_B_decay_slow_{1}_{0}) + s_GABA_B_{1}_{0} * (1/t_GABA_B_decay_{1}_{0} - 1/t_GABA_B_decay_slow_{1}_{0})  :1\n'
+                    'ds_GABA_B_{1}_{0}/dt = -s_GABA_B_{1}_{0} * (1/t_GABA_B_rise_{1}_{0} + 1/t_GABA_B_decay_{1}_{0})  :1'),
 
     # NMDA equations with instant rise (only decay kinetics):
     'NMDA': ('I_NMDA_{1}_{0} = g_NMDA_{1}_{0} * (E_NMDA-V_{0}) * s_NMDA_{1}_{0} / (1 + Mg_con * exp(-Alpha_NMDA*(V_{0}/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_{1}_{0}  :amp\n'
@@ -142,6 +166,18 @@ library_point = {
                 'dx_GABA_{0}/dt = (-x_GABA_{0}/t_GABA_decay_{0}) + s_GABA_{0}/ms  :1\n'
                 'ds_GABA_{0}/dt = -s_GABA_{0} / t_GABA_rise_{0}  :1'),
 
+    # GABA_B (see the explanation in `library`), single decay:
+    'GABA_B': ('I_GABA_B_{0} = g_GABA_B_{0} * (E_GABA_B-V) * x_GABA_B_{0} * w_GABA_B_{0}  :amp\n'
+               'dx_GABA_B_{0}/dt = -x_GABA_B_{0}/t_GABA_B_decay_{0} + s_GABA_B_{0}/t_GABA_B_rise_{0}  :1\n'
+               'ds_GABA_B_{0}/dt = -s_GABA_B_{0} * (1/t_GABA_B_rise_{0} + 1/t_GABA_B_decay_{0})  :1'),
+
+    # Fast and slow decay:
+    'GABA_B_slow': ('I_GABA_B_{0} = g_GABA_B_{0} * (E_GABA_B-V) * (frac_GABA_B_{0}*x_GABA_B_{0} + (1-frac_GABA_B_{0})*(y_GABA_B_{0} - z_GABA_B_{0})) * w_GABA_B_{0}  :amp\n'
+                    'dx_GABA_B_{0}/dt = -x_GABA_B_{0}/t_GABA_B_decay_{0} + s_GABA_B_{0}/t_GABA_B_rise_{0}  :1\n'
+                    'dy_GABA_B_{0}/dt = -y_GABA_B_{0}/t_GABA_B_decay_slow_{0} + s_GABA_B_{0} * (1/t_GABA_B_rise_{0} + 1/t_GABA_B_decay_{0} - 1/t_GABA_B_decay_slow_{0})  :1\n'
+                    'dz_GABA_B_{0}/dt = -z_GABA_B_{0} * (1/t_GABA_B_rise_{0} + 1/t_GABA_B_decay_slow_{0}) + s_GABA_B_{0} * (1/t_GABA_B_decay_{0} - 1/t_GABA_B_decay_slow_{0})  :1\n'
+                    'ds_GABA_B_{0}/dt = -s_GABA_B_{0} * (1/t_GABA_B_rise_{0} + 1/t_GABA_B_decay_{0})  :1'),
+
     # NMDA equations with instant rise (only decay kinetics):
     'NMDA': ('I_NMDA_{0} = g_NMDA_{0} * (E_NMDA-V) * s_NMDA_{0} / (1 + Mg_con * exp(-Alpha_NMDA*(V/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_{0}  :amp\n'
              'ds_NMDA_{0}/dt = -s_NMDA_{0}/t_NMDA_decay_{0}  :1'),
@@ -154,3 +190,10 @@ library_point = {
     # Ornstein-Uhlenbeck noise current (randn-based, see Compartment.noise):
     'noise': 'dI_noise/dt = (mean_noise-I_noise) / tau_noise + sigma_noise * (sqrt(2/(tau_noise*dt)) * randn()) :amp'
 }
+
+
+# GABA_A is the same model as GABA, with its own names (I_GABA_A_..., E_GABA_A).
+for _lib in (library, library_point):
+    for _key in ('GABA', 'GABA_rd'):
+        _lib[_key.replace('GABA', 'GABA_A')] = _lib[_key].replace('GABA', 'GABA_A')
+del _lib, _key

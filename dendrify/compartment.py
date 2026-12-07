@@ -33,10 +33,12 @@ logger = get_logger(__name__)
 
 
 
-def synapse_template_key(channel, g, t_rise, t_decay, scale_g):
+def synapse_template_key(channel, g, t_rise, t_decay, scale_g,
+                         t_decay_slow=None, fast_fraction=None):
     """Validate the arguments of ``synapse()`` and return the library key of
-    the synaptic model: ``channel`` (instant rise) or ``channel + '_rd'``
-    (rise and decay kinetics)."""
+    the synaptic model: ``channel`` (instant rise), ``channel + '_rd'``
+    (rise and decay kinetics), or for GABA_B ``'GABA_B'`` (one decay) and
+    ``'GABA_B_slow'`` (fast and slow decay)."""
     if channel not in SYNAPTIC_CHANNELS:
         raise ValueError(
             f"Unknown synaptic channel '{channel}'. Available channels: "
@@ -45,6 +47,14 @@ def synapse_template_key(channel, g, t_rise, t_decay, scale_g):
     check_units(g, siemens, 'g')
     check_units(t_rise, second, 't_rise')
     check_units(t_decay, second, 't_decay')
+    check_units(t_decay_slow, second, 't_decay_slow')
+    if channel == 'GABA_B':
+        return _gaba_b_key(t_rise, t_decay, t_decay_slow, fast_fraction, g,
+                           scale_g)
+    if t_decay_slow is not None or fast_fraction is not None:
+        raise ValueError(
+            "'t_decay_slow' and 'fast_fraction' are only available for the "
+            f"'GABA_B' channel, not for '{channel}'.")
     if t_rise is not None:
         if t_decay is None:
             raise ValueError(
@@ -64,6 +74,82 @@ def synapse_template_key(channel, g, t_rise, t_decay, scale_g):
     return f"{channel}_rd" if t_rise is not None else channel
 
 
+def _gaba_b_key(t_rise, t_decay, t_decay_slow, fast_fraction, g, scale_g):
+    """Validate the GABA_B arguments (see ``synapse_template_key``)."""
+    if t_rise is None or t_decay is None:
+        raise ValueError(
+            "The 'GABA_B' channel needs both 't_rise' and 't_decay' "
+            "(and optionally 't_decay_slow').")
+    for value, name in ((t_rise, 't_rise'), (t_decay, 't_decay')):
+        if value <= 0*second:
+            raise ValueError(f"'{name}' must be positive.")
+    if t_decay_slow is None:
+        if fast_fraction is not None:
+            raise ValueError(
+                "'fast_fraction' needs 't_decay_slow': without a slow "
+                "component all of the conductance decays with 't_decay'.")
+        key = 'GABA_B'
+    else:
+        if not t_decay_slow > t_decay:
+            raise ValueError(
+                "'t_decay_slow' must be longer than 't_decay' (the fast "
+                "decay).")
+        if fast_fraction is not None and not 0 <= fast_fraction <= 1:
+            raise ValueError("'fast_fraction' must be between 0 and 1.")
+        key = 'GABA_B_slow'
+    if scale_g and g is None:
+        logger.warning("scale_g=True has no effect: it needs g.")
+    return key
+
+
+def gaba_b_kernel(t, t_rise, t_decay, t_decay_slow=None, fast_fraction=0.8):
+    """The GABA_B conductance after one presynaptic spike at t = 0, relative
+    to g (Gerstner et al. 2014, Neuronal Dynamics, Eq. 3.3).
+
+    Parameters
+    ----------
+    t, t_rise, t_decay, t_decay_slow : :class:`~brian2.units.fundamentalunits.Quantity`
+        Time(s) after the spike and the time constants. Without
+        ``t_decay_slow`` the kernel has a single decay.
+    fast_fraction : float, optional
+        Weight of the fast decay when ``t_decay_slow`` is given, by default
+        ``0.8``.
+
+    Returns
+    -------
+    numpy.ndarray or float
+    """
+    t = np.asarray(t / second, dtype=float)
+    rise = 1 - np.exp(-t / float(t_rise / second))
+    decay = np.exp(-t / float(t_decay / second))
+    if t_decay_slow is not None:
+        decay = (fast_fraction * decay + (1 - fast_fraction)
+                 * np.exp(-t / float(t_decay_slow / second)))
+    return np.where(t >= 0, rise * decay, 0.0)
+
+
+def gaba_b_peak(t_rise, t_decay, t_decay_slow=None, fast_fraction=0.8):
+    """Peak of :func:`gaba_b_kernel` (found numerically)."""
+    longest = t_decay if t_decay_slow is None else t_decay_slow
+    t_end = float((t_rise + 10 * longest) / second)
+    grid = np.linspace(0.0, t_end, 200001)
+    kernel = gaba_b_kernel(grid * second, t_rise, t_decay, t_decay_slow,
+                           fast_fraction)
+    i = int(np.argmax(kernel))
+    lo, hi = grid[max(i - 1, 0)], grid[min(i + 1, len(grid) - 1)]
+    golden = (np.sqrt(5) - 1) / 2
+    for _ in range(100):      # golden-section refinement around the maximum
+        a = hi - golden * (hi - lo)
+        b = lo + golden * (hi - lo)
+        ka, kb = (gaba_b_kernel(x * second, t_rise, t_decay, t_decay_slow,
+                                fast_fraction) for x in (a, b))
+        if ka < kb:
+            lo = a
+        else:
+            hi = b
+    return float(gaba_b_kernel((lo + hi) / 2 * second, t_rise, t_decay,
+                               t_decay_slow, fast_fraction))
+
 
 _DUPLICATE_HINT = (
     "\nYou might also see this error if you are using Jupyter/iPython, which "
@@ -74,7 +160,7 @@ _DUPLICATE_HINT = (
 
 
 def add_synapse(holder, owner: str, channel: str, tag: str, g, t_rise,
-                t_decay, scale_g: bool):
+                t_decay, scale_g: bool, t_decay_slow=None, fast_fraction=None):
     """Add synaptic equations and parameters to a compartment (``owner`` is
     its name) or to a point-neuron model (``owner`` is ''). Shared by
     :meth:`Compartment.synapse` and :meth:`.PointNeuronModel.synapse`."""
@@ -88,7 +174,8 @@ def add_synapse(holder, owner: str, channel: str, tag: str, g, t_rise,
             f"{where}. Please use a different combination of [channel, tag] "
             "when calling synapse() multiple times." + _DUPLICATE_HINT)
 
-    key = synapse_template_key(channel, g, t_rise, t_decay, scale_g)
+    key = synapse_template_key(channel, g, t_rise, t_decay, scale_g,
+                               t_decay_slow, fast_fraction)
     if owner:
         current_eqs = library[key].format(owner, tag)
     else:
@@ -105,8 +192,18 @@ def add_synapse(holder, owner: str, channel: str, tag: str, g, t_rise,
         params[f't_{channel}_rise_{tag}{sfx}'] = t_rise
     if t_decay is not None:
         params[f't_{channel}_decay_{tag}{sfx}'] = t_decay
-    if scale_g and key.endswith('_rd') and g is not None:
-        params[f'g_{channel}_{tag}{sfx}'] *= Compartment.g_norm_factor(t_rise, t_decay)
+    if key == 'GABA_B_slow':
+        if fast_fraction is None:
+            fast_fraction = 0.8       # Gerstner et al. 2014, Eq. 3.3
+        params[f't_GABA_B_decay_slow_{tag}{sfx}'] = t_decay_slow
+        params[f'frac_GABA_B_{tag}{sfx}'] = fast_fraction
+    if scale_g and g is not None:
+        if key.endswith('_rd'):
+            params[f'g_{channel}_{tag}{sfx}'] *= Compartment.g_norm_factor(t_rise, t_decay)
+        elif channel == 'GABA_B':
+            peak = gaba_b_peak(t_rise, t_decay, t_decay_slow,
+                               fast_fraction if fast_fraction is not None else 0.8)
+            params[f'g_GABA_B_{tag}{sfx}'] = g / peak
     holder._synapses.append(synapse_id)
 
 
@@ -355,73 +452,95 @@ class Compartment:
                 g: Optional[Quantity] = None,
                 t_rise: Optional[Quantity] = None,
                 t_decay: Optional[Quantity] = None,
-                scale_g: bool = False):
+                scale_g: bool = False,
+                t_decay_slow: Optional[Quantity] = None,
+                fast_fraction: Optional[float] = None):
         """
-        Adds synaptic currents equations and parameters. When only the decay
-        time constant ``t_decay`` is provided, the synaptic model assumes an
-        instantaneous rise of the synaptic conductance followed by an exponential
-        decay. When both the  rise ``t_rise`` and decay ``t_decay`` constants are
-        provided, synapses are modelled as a sum of two exponentials. For more
-        information see:
-        `Modeling Synapses by Arnd Roth & Mark C. W. van Rossum
-        <https://doi.org/10.7551/mitpress/9780262013277.003.0007>`_
+        Adds the equations and parameters of a synaptic current.
+
+        With only ``t_decay``, the conductance rises instantly and decays
+        exponentially. With ``t_rise`` and ``t_decay``, it is a difference of
+        two exponentials (see `Modeling Synapses by Arnd Roth & Mark C. W. van
+        Rossum <https://doi.org/10.7551/mitpress/9780262013277.003.0007>`_).
+        The ``'GABA_B'`` channel follows Eq. 3.3 of Gerstner et al. (2014),
+        `Neuronal Dynamics <https://neuronaldynamics.epfl.ch/online/Ch3.S1.html>`_:
+        a rise followed by a fast and, optionally, a slow decay.
+
+        A presynaptic spike is delivered by incrementing the variable
+        ``s_<channel>_<tag>_<compartment>`` by one in the ``on_pre`` of a Brian
+        :class:`~brian2.synapses.synapses.Synapses` object. The current is
+        multiplied by the weight ``w_<channel>_<tag>_<compartment>`` (default 1).
 
         Parameters
         ----------
         channel : str
             Synaptic channel type. Available options: ``'AMPA'``, ``'NMDA'``,
-            ``'GABA'``.
+            ``'GABA'``, ``'GABA_A'`` (the same model as ``'GABA'``, with its
+            own names and reversal potential ``E_GABA_A``) and ``'GABA_B'``.
         tag : str
             A unique name to distinguish synapses of the same type.
         g : :class:`~brian2.units.fundamentalunits.Quantity`
-            Maximum synaptic conductance
-        t_rise : :class:`~brian2.units.fundamentalunits.Quantity`
-            Rise time constant
+            Synaptic conductance. It is the peak conductance after one spike
+            only for an instant rise, or with ``scale_g=True``.
+        t_rise : :class:`~brian2.units.fundamentalunits.Quantity`, optional
+            Rise time constant (required for ``'GABA_B'``).
         t_decay : :class:`~brian2.units.fundamentalunits.Quantity`
-            Decay time constant
+            Decay time constant (the fast decay for ``'GABA_B'``).
         scale_g : bool, optional
-            Option to add a normalization factor to scale the maximum
-            conductance at 1 when synapses are modelled as a difference of
-            exponentials (have both rise and decay kinetics), by default
-            ``False``.
+            Scale the conductance so that its peak after one spike equals
+            ``g``, when the synapse has rise kinetics, by default ``False``.
+        t_decay_slow : :class:`~brian2.units.fundamentalunits.Quantity`, optional
+            ``'GABA_B'`` only: time constant of the slow decay. It must be
+            longer than ``t_decay``. Without it, the conductance has a single
+            decay.
+        fast_fraction : float, optional
+            ``'GABA_B'`` only: weight of the fast decay, between 0 and 1, by
+            default ``0.8`` when ``t_decay_slow`` is given.
 
         Examples
         --------
         >>> comp = Compartment('comp')
-        >>> # adding an AMPA synapse with instant rise & exponential decay:
+        >>> # an AMPA synapse with instant rise & exponential decay:
         >>> comp.synapse('AMPA', tag='X', g=1*nS, t_decay=5*ms)
         >>> # same channel, different conductance & source:
         >>> comp.synapse('AMPA', tag='Y', g=2*nS, t_decay=5*ms)
-        >>> # different channel with both rise & decay kinetics:
-        >>> comp.synapse('NMDA', tag='X' g=1*nS, t_rise=5*ms, t_decay=50*ms)
+        >>> # a different channel with both rise & decay kinetics:
+        >>> comp.synapse('NMDA', tag='X', g=1*nS, t_rise=5*ms, t_decay=50*ms)
+        >>> # a GABA_B synapse with fast and slow decay:
+        >>> comp.synapse('GABA_B', tag='X', g=1*nS, t_rise=40*ms,
+        ...               t_decay=200*ms, t_decay_slow=750*ms)
         """
 
-        add_synapse(self, self.name, channel, tag, g, t_rise, t_decay, scale_g)
+        add_synapse(self, self.name, channel, tag, g, t_rise, t_decay, scale_g,
+                    t_decay_slow, fast_fraction)
 
     def noise(self, tau: Quantity = 20*ms, sigma: Quantity = 1*pA,
               mean: Quantity = 0*pA):
         """
-        Adds a stochastic noise current (Ornstein-Uhlenbeck process). For more
-        information see the Noise section of :doc:`brian2:user/models`.
+        Adds a noise current that follows an Ornstein-Uhlenbeck process: it
+        relaxes to ``mean`` with time constant ``tau`` and fluctuates with
+        standard deviation ``sigma``. For more information see the Noise
+        section of :doc:`brian2:user/models`.
 
         .. note::
 
-           The noise term is implemented with ``randn()`` and is exact for
-           the ``'euler'`` method (and for ``'rk2'``, ``'heun'``,
-           ``'milstein'``, ``'exponential_euler'``). ``'rk4'`` averages four
-           random draws per step and would shrink the noise amplitude, so
-           ``make_neurongroup`` rejects it. Brian's ``xi`` is not used because
-           it currently assigns seeded random numbers to compartments in an
-           order that can change between Python sessions.
+           The noise term uses ``randn()``. It has the intended amplitude
+           with the ``'euler'`` method (and with ``'rk2'``, ``'heun'``,
+           ``'milstein'`` and ``'exponential_euler'``). ``'rk4'`` averages
+           four random draws per step and roughly halves the amplitude, so
+           ``make_neurongroup`` rejects it. Brian's ``xi`` is not used
+           because it currently assigns seeded random numbers to compartments
+           in an order that can change between Python sessions. See
+           :doc:`/known_issues`.
 
         Parameters
         ----------
         tau : :class:`~brian2.units.fundamentalunits.Quantity`, optional
-            Time constant of the Gaussian noise, by default ``20*ms``
+            Time constant of the noise, by default ``20*ms``.
         sigma : :class:`~brian2.units.fundamentalunits.Quantity`, optional
-            Standard deviation of the Gaussian noise, by default ``1*pA``
+            Standard deviation of the noise current, by default ``1*pA``.
         mean : :class:`~brian2.units.fundamentalunits.Quantity`, optional
-            Mean of the Gaussian noise, by default ``0*pA``
+            Mean of the noise current, by default ``0*pA``.
         """
         add_noise(self, self.name, tau, sigma, mean)
 
@@ -816,19 +935,21 @@ class Dendrite(Compartment):
            phase.
 
            **RISE PHASE:**\n
-           When the dendritic voltage crosses the dSpike threshold AND the
-           refractory period has elapsed AND the previous dSpike has finished.
-           This triggers the activation of a positive current, from the next
-           time step, that lasts exactly ``duration_rise``. Also a new
+           When the dendritic voltage is at or above the dSpike threshold AND
+           the refractory period has elapsed AND the previous dSpike has
+           finished. This triggers the activation of a positive current, from
+           the next time step, that lasts ``duration_rise``. Also a new
            refractory period begins, counted from this onset.
 
            **FALL PHASE:**\n
            This phase starts automatically ``offset_fall`` after the onset of
-           the rise phase. A negative current is activated and lasts exactly
+           the rise phase. A negative current is activated and lasts
            ``duration_fall``.
 
-           All durations are times, converted with the simulation's current
-           ``dt``, so they stay exact if ``dt`` is changed (also between runs).
+           All durations are times, converted to whole time steps with the
+           simulation's current ``dt`` (a duration that is not a multiple of
+           ``dt`` is rounded down). They therefore stay correct if ``dt`` is
+           changed, also between runs.
 
         Parameters
         ----------
@@ -858,7 +979,8 @@ class Dendrite(Compartment):
             The minimum time between the onsets of two dSpikes. A dSpike can
             also never start while the previous one is still active, so the
             effective refractory period is at least the dSpike's own length
-            (``offset_fall + duration_fall`` or ``duration_rise``). For example,
+            (``offset_fall + duration_fall`` or ``duration_rise``, whichever is
+            longer). For example,
             a 500 ms current followed by 50 ms of recovery needs
             ``refractory=550*ms``.
         """

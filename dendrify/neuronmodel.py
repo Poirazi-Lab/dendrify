@@ -87,7 +87,7 @@ def _report_missing(equations: str, namespace: dict, names: List[str]):
 class NeuronModel:
     """
     Creates a multicompartmental neuron model by connecting individual
-    compartments and merging their equations, parameters and custom events.This
+    compartments and merging their equations, parameters and custom events. This
     model can then be used for creating a population of neurons through Brian's
     :doc:`NeuronGroup <brian2:reference/brian2.groups.neurongroup.NeuronGroup>`.
     This class also contains useful methods for managing model properties and
@@ -550,6 +550,11 @@ class NeuronModel:
         """
         Replaces existing equations with custom ones.
 
+        The text is searched in the equations of every compartment, but not
+        in equations added with :meth:`add_equations`. Keep the line that sums
+        the currents of each compartment (``I_<name> = I_ext_<name> ...``):
+        synapses, noise, dSpikes and couplings are added to it.
+
         Parameters
         ----------
         eqs_old : str
@@ -580,6 +585,8 @@ class NeuronModel:
 
         Parameters
         ----------
+        figsize : tuple, optional
+            Figure size in inches, by default ``(6, 4)``.
         fontsize : int, optional
             The size in pt of each node's name, by default ``10``.
         fontcolor : str, optional
@@ -757,7 +764,7 @@ class PointNeuronModel:
         A keyword for accessing Dendrify's library models. Available options:
         ``'leakyIF'`` (default), ``'passive'``, ``'adaptiveIF'``, ``'adex'``,
         ``'cadex'``, ``'cadIF'``. To customise a model, start from one of these and use
-        :meth:`add_equations`.
+        :meth:`add_equations` or :meth:`replace_equations`.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         The point neuron's length.
     diameter : ~brian2.units.fundamentalunits.Quantity, optional
@@ -863,76 +870,118 @@ class PointNeuronModel:
                 g: Optional[Quantity] = None,
                 t_rise: Optional[Quantity] = None,
                 t_decay: Optional[Quantity] = None,
-                scale_g: bool = False):
+                scale_g: bool = False,
+                t_decay_slow: Optional[Quantity] = None,
+                fast_fraction: Optional[float] = None):
         """
-        Adds synaptic currents equations and parameters. When only the decay
-        time constant ``t_decay`` is provided, the synaptic model assumes an
-        instantaneous rise of the synaptic conductance followed by an exponential
-        decay. When both the  rise ``t_rise`` and decay ``t_decay`` constants are
-        provided, synapses are modelled as a sum of two exponentials. For more
-        information see:
-        `Modeling Synapses by Arnd Roth & Mark C. W. van Rossum
-        <https://doi.org/10.7551/mitpress/9780262013277.003.0007>`_
+        Adds the equations and parameters of a synaptic current.
+
+        With only ``t_decay``, the conductance rises instantly and decays
+        exponentially. With ``t_rise`` and ``t_decay``, it is a difference of
+        two exponentials (see `Modeling Synapses by Arnd Roth & Mark C. W. van
+        Rossum <https://doi.org/10.7551/mitpress/9780262013277.003.0007>`_).
+        The ``'GABA_B'`` channel follows Eq. 3.3 of Gerstner et al. (2014),
+        `Neuronal Dynamics <https://neuronaldynamics.epfl.ch/online/Ch3.S1.html>`_:
+        a rise followed by a fast and, optionally, a slow decay.
+
+        A presynaptic spike is delivered by incrementing the variable
+        ``s_<channel>_<tag>`` by one in the ``on_pre`` of a Brian
+        :class:`~brian2.synapses.synapses.Synapses` object. The current is
+        multiplied by the weight ``w_<channel>_<tag>`` (default 1).
 
         Parameters
         ----------
         channel : str
             Synaptic channel type. Available options: ``'AMPA'``, ``'NMDA'``,
-            ``'GABA'``.
+            ``'GABA'``, ``'GABA_A'`` (the same model as ``'GABA'``, with its
+            own names and reversal potential ``E_GABA_A``) and ``'GABA_B'``.
         tag : str
             A unique name to distinguish synapses of the same type.
         g : :class:`~brian2.units.fundamentalunits.Quantity`
-            Maximum synaptic conductance
-        t_rise : :class:`~brian2.units.fundamentalunits.Quantity`
-            Rise time constant
+            Synaptic conductance. It is the peak conductance after one spike
+            only for an instant rise, or with ``scale_g=True``.
+        t_rise : :class:`~brian2.units.fundamentalunits.Quantity`, optional
+            Rise time constant (required for ``'GABA_B'``).
         t_decay : :class:`~brian2.units.fundamentalunits.Quantity`
-            Decay time constant
+            Decay time constant (the fast decay for ``'GABA_B'``).
         scale_g : bool, optional
-            Option to add a normalization factor to scale the maximum
-            conductance at 1 when synapses are modelled as a difference of
-            exponentials (have both rise and decay kinetics), by default
-            ``False``.
+            Scale the conductance so that its peak after one spike equals
+            ``g``, when the synapse has rise kinetics, by default ``False``.
+        t_decay_slow : :class:`~brian2.units.fundamentalunits.Quantity`, optional
+            ``'GABA_B'`` only: time constant of the slow decay. It must be
+            longer than ``t_decay``. Without it, the conductance has a single
+            decay.
+        fast_fraction : float, optional
+            ``'GABA_B'`` only: weight of the fast decay, between 0 and 1, by
+            default ``0.8`` when ``t_decay_slow`` is given.
 
         Examples
         --------
         >>> neuron = PointNeuronModel(...)
-        >>> # adding an AMPA synapse with instant rise & exponential decay:
+        >>> # an AMPA synapse with instant rise & exponential decay:
         >>> neuron.synapse('AMPA', tag='X', g=1*nS, t_decay=5*ms)
         >>> # same channel, different conductance & source:
         >>> neuron.synapse('AMPA', tag='Y', g=2*nS, t_decay=5*ms)
-        >>> # different channel with both rise & decay kinetics:
-        >>> neuron.synapse('NMDA', tag='X' g=1*nS, t_rise=5*ms, t_decay=50*ms)
+        >>> # a different channel with both rise & decay kinetics:
+        >>> neuron.synapse('NMDA', tag='X', g=1*nS, t_rise=5*ms, t_decay=50*ms)
+        >>> # a GABA_B synapse with fast and slow decay:
+        >>> neuron.synapse('GABA_B', tag='X', g=1*nS, t_rise=40*ms,
+        ...               t_decay=200*ms, t_decay_slow=750*ms)
         """
 
-        add_synapse(self, '', channel, tag, g, t_rise, t_decay, scale_g)
+        add_synapse(self, '', channel, tag, g, t_rise, t_decay, scale_g,
+                    t_decay_slow, fast_fraction)
 
     def noise(self, tau: Quantity = 20*ms, sigma: Quantity = 1*pA,
               mean: Quantity = 0*pA):
         """
-        Adds a stochastic noise current. For more information see the Noise
-        section: of :doc:`brian2:user/models`
+        Adds a noise current that follows an Ornstein-Uhlenbeck process: it
+        relaxes to ``mean`` with time constant ``tau`` and fluctuates with
+        standard deviation ``sigma``. For more information see the Noise
+        section of :doc:`brian2:user/models`.
+
+        .. note::
+
+           The noise term uses ``randn()``. It has the intended amplitude
+           with the ``'euler'`` method (and with ``'rk2'``, ``'heun'``,
+           ``'milstein'`` and ``'exponential_euler'``). ``'rk4'`` averages
+           four random draws per step and roughly halves the amplitude, so
+           ``make_neurongroup`` rejects it. Brian's ``xi`` is not used
+           because it currently assigns seeded random numbers to compartments
+           in an order that can change between Python sessions. See
+           :doc:`/known_issues`.
 
         Parameters
         ----------
         tau : :class:`~brian2.units.fundamentalunits.Quantity`, optional
-            Time constant of the Gaussian noise, by default ``20*ms``
+            Time constant of the noise, by default ``20*ms``.
         sigma : :class:`~brian2.units.fundamentalunits.Quantity`, optional
-            Standard deviation of the Gaussian noise, by default ``1*pA``
+            Standard deviation of the noise current, by default ``1*pA``.
         mean : :class:`~brian2.units.fundamentalunits.Quantity`, optional
-            Mean of the Gaussian noise, by default ``0*pA``
+            Mean of the noise current, by default ``0*pA``.
         """
         add_noise(self, '', tau, sigma, mean)
 
     def make_neurongroup(self, N: int, **kwargs) -> NeuronGroup:
         """
-        Create a NeuronGroup object with the specified number of neurons.
+        Creates a Brian :class:`~brian2.groups.neurongroup.NeuronGroup` from
+        the model's equations and parameters, and sets the membrane voltage
+        of every neuron to ``v_rest``.
 
-        Parameters:
-            N (int): The number of neurons in the group.
-            **kwargs: Additional keyword arguments to be passed to the NeuronGroup constructor.
+        Parameters
+        ----------
+        N : int
+            The number of neurons in the group.
+        **kwargs
+            Passed to :class:`~brian2.groups.neurongroup.NeuronGroup`, e.g.
+            ``threshold``, ``reset``, ``refractory`` and ``method``. Unlike
+            :meth:`.NeuronModel.make_neurongroup`, ``method`` has no default
+            here, so Brian chooses it. With noise, ``method='rk4'`` raises
+            an error (see :meth:`noise`).
 
-        Returns:
-            NeuronGroup: The created NeuronGroup object.
+        Returns
+        -------
+        :class:`~brian2.groups.neurongroup.NeuronGroup`
         """
         equations = self.equations
         namespace = self._resolved_parameters(warn=True)

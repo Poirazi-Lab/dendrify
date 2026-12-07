@@ -7,7 +7,7 @@ import textwrap
 import brian2 as b
 import numpy as np
 import pytest
-from brian2.units import mV, ms, nA, nS, pA, pF, second
+from brian2.units import mV, ms, nA, nS, pA, pF
 
 from dendrify import Dendrite, NeuronModel, PointNeuronModel, Soma
 

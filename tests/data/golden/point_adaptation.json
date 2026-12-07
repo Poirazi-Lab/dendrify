@@ -24,6 +24,14 @@
     "dim": "m^2 kg s^-3 A^-1",
     "value": -0.08
    },
+   "E_GABA_A": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_GABA_B": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
+   },
    "E_K": {
     "dim": "m^2 kg s^-3 A^-1",
     "value": -0.089
@@ -92,6 +100,14 @@
    "E_GABA": {
     "dim": "m^2 kg s^-3 A^-1",
     "value": -0.08
+   },
+   "E_GABA_A": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.08
+   },
+   "E_GABA_B": {
+    "dim": "m^2 kg s^-3 A^-1",
+    "value": -0.089
    },
    "E_K": {
     "dim": "m^2 kg s^-3 A^-1",

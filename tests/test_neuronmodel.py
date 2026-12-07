@@ -1,7 +1,7 @@
 """NeuronModel: assembly, parameter handling and NeuronGroup creation."""
 import brian2 as b
 import pytest
-from brian2.units import cm, mV, ms, nS, ohm, pA, pF, uF, um, uS
+from brian2.units import cm, mV, ms, nS, ohm, pF, uF, um, uS
 
 from dendrify import Dendrite, NeuronModel, Soma
 from dendrify.utils import DimensionlessCompartmentError

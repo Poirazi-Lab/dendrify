@@ -28,8 +28,9 @@ logger = get_logger(__name__)
 
 def default_params() -> dict:
     """
-    Returns a copy of the default ephys parameters. Use
-    :func:`update_default_params` to change them.
+    Returns a copy of the default values of the parameters that all models
+    share (reversal potentials and NMDA constants). Editing the copy changes
+    nothing; use :func:`update_default_params` to change the defaults.
 
     Returns
     -------
@@ -40,12 +41,14 @@ def default_params() -> dict:
 
 def update_default_params(params: dict) -> None:
     """
-    Updates the default ephys parameters.
+    Changes the default values of the shared parameters (see
+    :func:`default_params`) for every model in the current Python session. A
+    value set on a model with ``add_params`` still takes precedence.
 
     Parameters
     ----------
     params : dict
-        A dictionary of ionic parameters
+        Parameter names and their new values, e.g. ``{'E_GABA': -70*mV}``.
     """
     EphysProperties.DEFAULT_PARAMS.update(params)
 
@@ -91,6 +94,8 @@ class EphysProperties:
         "E_AMPA": 0 * mV,
         "E_NMDA": 0 * mV,
         "E_GABA": -80 * mV,
+        "E_GABA_A": -80 * mV,
+        "E_GABA_B": -89 * mV,   # a K+ conductance: same as E_K
         "E_Na": 70 * mV,
         "E_K": -89 * mV,
         "E_Ca": 136 * mV,
@@ -195,7 +200,7 @@ class EphysProperties:
     @property
     def area(self) -> Quantity | None:
         """
-        Returns  compartment's surface area (open cylinder) based on its length
+        Returns the compartment's surface area (open cylinder) based on its length
         and diameter.
 
         Returns

@@ -193,9 +193,11 @@ class Playground:
             - ``'reversal_rise'``
 
             The corresponding values must be in the format:
-            ``[min value, max value, initial value, step, unit]``. The first four
-            elements are expected to be integers or floats, while the last element
-            must be a Brian2 :class:`~brian2.units.fundamentalunits.Quantity`.
+            ``[min value, max value, initial value, step, unit]``. The first
+            three elements are numbers. The step is a number, or a tuple of
+            allowed values (as for ``'reversal_rise'``, whose default step is
+            ``(70, 136)``: Na or Ca). The unit is a Brian
+            :class:`~brian2.units.fundamentalunits.Quantity`.
 
         Examples
         --------

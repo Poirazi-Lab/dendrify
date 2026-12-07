@@ -3,7 +3,7 @@ import logging
 
 import numpy as np
 import pytest
-from brian2.units import cm, mV, ms, nS, ohm, pF, uF, um, uS
+from brian2.units import cm, mV, ms, nS, pF, uF, um, uS
 
 from dendrify import Compartment, Dendrite, NeuronModel, PointNeuronModel, Soma
 from dendrify.ephysproperties import EphysProperties

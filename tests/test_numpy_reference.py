@@ -9,7 +9,6 @@ half-open, so each lasts exactly the requested duration.
 """
 import brian2 as b
 import numpy as np
-import pytest
 from brian2.units import mV, ms, nS, pA, pF
 
 from dendrify import Dendrite, NeuronModel, Soma
