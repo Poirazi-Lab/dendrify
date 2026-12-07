@@ -51,7 +51,6 @@ def test_add_params_and_equations():
     assert 'dz/dt' in m.equations
 
 
-@pytest.mark.xfail(reason="A5: defaults and derived values override add_params")
 @pytest.mark.parametrize('key,value', [('E_GABA', -70*mV), ('EL', -50*mV)])
 def test_add_params_override_defaults(key, value):
     m = point()

@@ -87,7 +87,6 @@ def test_model_level_properties_apply_to_all_compartments():
     assert s._ephys_object.spine_factor == 1.0  # spines only on dendrites
 
 
-@pytest.mark.xfail(reason="A4: unset model-level factors reset compartment ones to 1.0")
 def test_compartment_factors_kept_when_model_does_not_set_them():
     soma, dend = geometric_pair({'spine_factor': 2.0})
     m = NeuronModel([(soma, dend)], cm=1*uF/cm**2, gl=50*uS/cm**2,
@@ -101,7 +100,6 @@ def test_model_add_params_override_defaults():
     assert m.parameters['E_GABA'] == -70*mV
 
 
-@pytest.mark.xfail(reason="A5: defaults override compartment add_params")
 def test_compartment_add_params_override_defaults():
     soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
     soma.add_params({'E_GABA': -70*mV})
@@ -221,3 +219,59 @@ def test_as_graph_runs_headless():
 def test_str_lists_equations_and_events():
     txt = str(two_comp(dspikes=True))
     assert 'EQUATIONS' in txt and 'spike_Na_dend' in txt
+
+
+# --------------------------------------------------------------------------- #
+# Parameter layers: defaults < compartment-derived < compartment explicit < model
+# --------------------------------------------------------------------------- #
+def test_model_level_property_overrides_compartment_value_with_warning(caplog):
+    import logging
+    soma, dend = geometric_pair({'spine_factor': 2.0})
+    with caplog.at_level(logging.WARNING):
+        m = NeuronModel([(soma, dend)], cm=1*uF/cm**2, gl=50*uS/cm**2,
+                        r_axial=150*ohm*cm, v_rest=-65*mV, spine_factor=1.5)
+    assert m._compartments[1]._ephys_object.spine_factor == 1.5
+    assert "overriding the value 2.0 given to 'dend'" in caplog.text
+
+
+def test_shared_name_with_conflicting_values_raises():
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    soma.add_params({'tauw': 100*ms})
+    dend.add_params({'tauw': 50*ms})
+    m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
+    with pytest.raises(ValueError, match="'tauw'"):
+        m.parameters
+
+
+def test_shared_name_with_equal_values_is_fine():
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    soma.add_params({'tauw': 100*ms})
+    dend.add_params({'tauw': 100*ms})
+    assert NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV).parameters['tauw'] == 100*ms
+
+
+def test_model_add_params_wins_over_compartment_with_warning(caplog):
+    import logging
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    soma.add_params({'E_GABA': -70*mV})
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
+    m.add_params({'E_GABA': -75*mV})
+    assert m.parameters['E_GABA'] == -75*mV
+    with caplog.at_level(logging.WARNING):
+        m.make_neurongroup(1)
+    assert "overriding the value -70. mV from 'soma'" in caplog.text
+
+
+def test_explicit_value_overrides_derived_with_warning(caplog):
+    import logging
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    soma.add_params({'EL_soma': -50*mV})
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
+    assert m.parameters['EL_soma'] == -50*mV
+    with caplog.at_level(logging.WARNING):
+        m.make_neurongroup(1)
+    assert "'EL_soma'" in caplog.text and 'overrides' in caplog.text

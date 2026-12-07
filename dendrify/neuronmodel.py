@@ -24,7 +24,7 @@ from .compartment import Compartment, Dendrite, Soma, synapse_template_key
 from .ephysproperties import EphysProperties
 from .equations import MEMBRANE_MODELS, library_point
 from .utils import (DimensionlessCompartmentError, DuplicateEquationsError,
-                    check_units, get_logger, inject_current)
+                    check_units, get_logger, inject_current, same_value)
 
 logger = get_logger(__name__)
 
@@ -274,33 +274,40 @@ class NeuronModel:
 
     def _set_properties(self, cm=None, gl=None, r_axial=None, v_rest=None,
                         scale_factor=None, spine_factor=None):
-
-        params = {'cm': cm, 'gl': gl, 'r_axial': r_axial,
-                  'scale_factor': scale_factor, 'spine_factor': spine_factor}
+        """Apply model-level properties to all compartments. Only properties
+        that are given are applied; they override compartment values (with
+        a warning when a compartment had set a different value)."""
+        given = {k: v for k, v in {'cm': cm, 'gl': gl, 'r_axial': r_axial,
+                                   'scale_factor': scale_factor,
+                                   'spine_factor': spine_factor}.items()
+                 if v is not None}
+        if v_rest is not None:
+            given_all = {'v_rest': v_rest, **given}
+        else:
+            given_all = given
+        defaults = {'scale_factor': 1.0, 'spine_factor': 1.0}
 
         for comp in self._compartments:
-            # update v_rest for all compartments if provided
-            if v_rest is not None:
-                comp._ephys_object.v_rest = v_rest
             # prohibit dimensionless compartments from taking area-related params
-            given = any(v is not None for v in params.values())
             if comp.dimensionless and given:
                 raise DimensionlessCompartmentError(
                     f"The dimensionless compartment '{comp.name}' cannot take "
                     "the \nfollowing parameters: "
                     "[cm, gl, r_axial, scale_factor, spine_factor]."
                 )
-            # update all other params if provided
-            if not comp.dimensionless and given:
-                for param, value in params.items():
-                    # omit spine_factor for Soma
-                    if param == 'spine_factor' and isinstance(comp, Soma):
-                        continue
-                    if value is not None:
-                        setattr(comp._ephys_object, param, value)
-                    # make sure to initialize area factors if not provided
-                    if value is None and param in ['scale_factor', 'spine_factor']:
-                        setattr(comp._ephys_object, param, 1.0)
+            ephys = comp._ephys_object
+            for param, value in given_all.items():
+                # spines only on dendrites
+                if param == 'spine_factor' and isinstance(comp, Soma):
+                    continue
+                current = getattr(ephys, param)
+                if (current is not None and current != defaults.get(param)
+                        and not same_value(current, value)):
+                    logger.warning(
+                        "NeuronModel sets %s = %s for all compartments, "
+                        "overriding the value %s given to '%s'.",
+                        param, value, current, comp.name)
+                setattr(ephys, param, value)
 
     def config_dspikes(self, event_name: str,
                        threshold: Union[Quantity, None] = None,
@@ -440,7 +447,7 @@ class NeuronModel:
                     "action potential into a burst of spikes.")
 
         equations = self.equations
-        namespace = self.parameters
+        namespace = self._resolved_parameters(warn=True)
         _check_noise_method(equations, method)
         _report_missing(equations, namespace,
                         [f'{var}_{comp.name}' for comp in self._compartments
@@ -633,19 +640,46 @@ class NeuronModel:
     @property
     def parameters(self) -> dict:
         """
-        Returns a dictionary containing all model parameters.
+        Returns a dictionary containing all model parameters. Precedence, from
+        lowest to highest: library defaults, values of the individual
+        compartments, and model-level values (:meth:`add_params`).
 
         Returns
         -------
         dict
             All model parameters.
+
+        Raises
+        ------
+        ValueError
+            If two compartments set different values for the same name. Names
+            without a compartment suffix (e.g. ``E_GABA``) are shared by the
+            whole model, so they must be set once (e.g. with
+            :meth:`add_params`).
         """
-        d = {}
-        for i in self._compartments:
-            d.update(i.parameters)
-        if self._extra_params:
-            d.update(self._extra_params)
-        return d
+        return self._resolved_parameters()
+
+    def _resolved_parameters(self, warn: bool = False) -> dict:
+        d_out = dict(EphysProperties.DEFAULT_PARAMS)
+        explicit, owner = {}, {}
+        for comp in self._compartments:
+            for key, value in comp._resolved_parameters(warn).items():
+                if key in explicit and not same_value(explicit[key], value):
+                    raise ValueError(
+                        f"'{key}' is set to {explicit[key]} in '{owner[key]}' "
+                        f"and to {value} in '{comp.name}'. A parameter without "
+                        "a compartment suffix is shared by the whole model; set "
+                        "it once, e.g. with NeuronModel.add_params.")
+                explicit[key], owner[key] = value, comp.name
+        d_out.update(explicit)
+        for key, value in (self._extra_params or {}).items():
+            if warn and key in explicit and not same_value(explicit[key], value):
+                logger.warning(
+                    "NeuronModel.add_params sets '%s' = %s, overriding the "
+                    "value %s from '%s' (model-level values win).",
+                    key, value, explicit[key], owner[key])
+            d_out[key] = value
+        return d_out
 
     @property
     def events(self) -> dict:
@@ -923,7 +957,7 @@ class PointNeuronModel:
             NeuronGroup: The created NeuronGroup object.
         """
         equations = self.equations
-        namespace = self.parameters
+        namespace = self._resolved_parameters(warn=True)
         _check_noise_method(equations, kwargs.get('method', 'euler'))
         _report_missing(equations, namespace, ['EL', 'C', 'gL'])
         group = NeuronGroup(N, model=equations, namespace=namespace, **kwargs)
@@ -964,21 +998,27 @@ class PointNeuronModel:
     @property
     def parameters(self) -> dict:
         """
-        Returns all the parameters that have been generated for a single
-        compartment.
+        Returns all the parameters of the model. Precedence, from lowest to
+        highest: library defaults, values derived from the model's
+        properties (``EL``, ``C``, ``gL``), and values added explicitly.
 
         Returns
         -------
         dict
         """
-        d_out = {}
-        if self._params:
-            d_out.update(self._params)
-        if self._extra_params:
-            d_out.update(self._extra_params)
-        if self._ephys_object:
-            d_out.update(self._ephys_object.parameters)
-        return d_out
+        return self._resolved_parameters()
+
+    def _resolved_parameters(self, warn: bool = False) -> dict:
+        derived = self._ephys_object.derived_parameters()
+        explicit = {**(self._params or {}), **(self._extra_params or {})}
+        if warn:
+            for key, value in explicit.items():
+                if key in derived and not same_value(derived[key], value):
+                    logger.warning(
+                        "'%s' = %s was set explicitly and overrides the value "
+                        "%s derived from the model's properties.",
+                        key, value, derived[key])
+        return {**EphysProperties.DEFAULT_PARAMS, **derived, **explicit}
 
     @property
     def area(self) -> Quantity:

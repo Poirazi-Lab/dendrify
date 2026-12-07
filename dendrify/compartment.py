@@ -26,7 +26,7 @@ from brian2.units import Quantity, ms, pA, second, siemens, volt
 from .ephysproperties import EphysProperties
 from .equations import MEMBRANE_MODELS, SYNAPTIC_CHANNELS, library
 from .utils import (DimensionlessCompartmentError, DuplicateEquationsError,
-                    check_units, get_logger, inject_current)
+                    check_units, get_logger, inject_current, same_value)
 
 logger = get_logger(__name__)
 
@@ -470,19 +470,38 @@ class Compartment:
     def parameters(self) -> dict:
         """
         Returns all the parameters that have been generated for a single
-        compartment.
+        compartment. Precedence, from lowest to highest: library defaults
+        (see :func:`.default_params`), values derived from the compartment's
+        properties (``EL``, ``C``, ``gL``), and values added explicitly
+        (e.g. with :meth:`add_params`).
 
         Returns
         -------
         dict
         """
-        d_out = {}
-        for i in [self._params, self._g_couples]:
-            if i:
-                d_out.update(i)
-        if self._ephys_object:
-            d_out.update(self._ephys_object.parameters)
+        d_out = dict(EphysProperties.DEFAULT_PARAMS)
+        d_out.update(self._resolved_parameters())
         return d_out
+
+    def _resolved_parameters(self, warn: bool = False) -> dict:
+        """The compartment's own parameters, without the library defaults.
+        Explicit values override derived ones; with ``warn=True`` a different
+        override is reported."""
+        derived = self._ephys_object.derived_parameters()
+        explicit = {}
+        sources = [self._params, self._g_couples,
+                   *(getattr(self, '_dspike_params', None) or {}).values()]
+        for source in sources:
+            if source:
+                explicit.update({k: v for k, v in source.items() if v is not None})
+        if warn:
+            for key, value in explicit.items():
+                if key in derived and not same_value(derived[key], value):
+                    logger.warning(
+                        "'%s' = %s was set explicitly and overrides the value "
+                        "%s derived from the properties of '%s'.",
+                        key, value, derived[key], self.name)
+        return {**derived, **explicit}
 
     @property
     def area(self) -> Quantity:
@@ -995,27 +1014,6 @@ class Dendrite(Compartment):
                 " Available options:\n"
                 f"{pp.pformat(valid_params)}"
             )
-
-    @property
-    def parameters(self) -> dict:
-        """
-        Returns a dictionary of all parameters that have been generated for a
-        single compartment.
-
-        Returns
-        -------
-        dict
-        """
-        d_out = {}
-        for i in [self._params, self._g_couples]:
-            if i:
-                d_out.update(i)
-        if self._dspike_params:
-            for d in self._dspike_params.values():
-                d_out.update(d)
-        if self._ephys_object:
-            d_out.update(self._ephys_object.parameters)
-        return d_out
 
     @property
     def events(self) -> dict:

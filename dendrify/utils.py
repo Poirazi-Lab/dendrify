@@ -1,6 +1,7 @@
 import logging
 import re
 
+import numpy as np
 from brian2.units.fundamentalunits import Quantity, have_same_dimensions
 
 _PACKAGE = 'dendrify'
@@ -61,6 +62,15 @@ def check_units(value, unit, name):
             f"'{name}' must be a quantity with the units of {unit!r} "
             f"(e.g. {unit!r}), got {value!r}."
         )
+
+
+def same_value(a, b) -> bool:
+    """True if two parameter values are equal, including their units."""
+    try:
+        return bool(have_same_dimensions(a, b)
+                    and np.array_equal(np.asarray(a), np.asarray(b)))
+    except Exception:
+        return a == b
 
 
 def inject_current(equations: str, owner: str, term: str) -> str:

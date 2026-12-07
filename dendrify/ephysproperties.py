@@ -289,12 +289,26 @@ class EphysProperties:
         -------
         dict
         """
+        d_out = dict(self.DEFAULT_PARAMS)
+        d_out.update(self.derived_parameters())
+        return d_out
+
+    def derived_parameters(self) -> dict:
+        """
+        Returns only the parameters computed from this object's properties:
+        resting potential (``EL``), capacitance (``C``) and leakage
+        conductance (``gL``), suffixed with the compartment name. Values that
+        cannot be computed are left out.
+
+        Returns
+        -------
+        dict
+        """
         d_out = {}
         for value, var in zip([self.v_rest, self._capacitance(), self._g_leakage()],
                               ['EL', 'C', 'gL']):
             if value is not None:
                 d_out[f"{var}_{self.name}" if self.name else var] = value
-        d_out.update(self.DEFAULT_PARAMS)
         return d_out
 
     @property
