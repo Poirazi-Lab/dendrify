@@ -27,11 +27,12 @@ In this example we show:
 
 .. important::
 
-   Notice that when a ``second_reset`` is used, the ``make_neurongroup`` method
-   returns an additional object which is Brian's Synapses. If your simulation
-   code uses :doc:`Brian's Networks <brian2:user/running>` feature, this
-   additional object should be added to the network as well (also shown in the 
-   example below).
+   When a ``second_reset`` is used, ``make_neurongroup`` also returns the
+   object that performs the second reset (a Brian ``Resetter``). It belongs to
+   the NeuronGroup, so a :doc:`Brian Network <brian2:user/running>` that
+   contains the group runs it too, and adding it to the network explicitly (as
+   in the example below) is optional. The ``refractory`` period must be at
+   least as long as ``spike_width``.
 """
 
 import brian2 as b

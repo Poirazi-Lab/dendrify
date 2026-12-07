@@ -9,20 +9,25 @@ Dendrify introduces a new event-driven mechanism for modeling dendritic spiking,
 which is significantly simpler and more efficient than the traditional
 Hodgkin-Huxley formalism. This mechanism has three distinct phases.
 
-**INACTIVE PHASE:** 
-When the dendritic voltage is subthreshold OR the simulation step is within the
-refractory period. dSpikes cannot be generated during this phase.
+**INACTIVE PHASE:**
+When the dendritic voltage is below the dSpike threshold OR the refractory
+period has not elapsed OR the previous dSpike is still active. dSpikes cannot be
+generated during this phase.
 
 **RISE PHASE:**
-When the dendritic voltage crosses the dSpike threshold AND the refractory
-period has elapsed. This triggers the instant activation of a positive current
-that is deactivated after a specified amount of time (``duration_rise``). Also a
-new refractory period begins.
+When the dendritic voltage is at or above the dSpike threshold AND the
+refractory period has elapsed AND the previous dSpike has finished. This
+activates a positive current from the next time step, which is deactivated
+after ``duration_rise``. A new refractory period begins, counted from this
+onset.
 
-**FALL PHASE:** 
-This phase starts automatically with a delay (``offset_fall``) after the dSpike
-threshold is crossed. A negative current is activated instantly and then is
-deactivated after a specified amount of time (``duration_fall``).
+**FALL PHASE:**
+This phase starts automatically ``offset_fall`` after the onset of the rise
+phase. A negative current is activated and then deactivated after
+``duration_fall``.
+
+All durations are times. Dendrify converts them to time steps with the current
+``dt``, so they stay correct if ``dt`` changes, also between runs.
 
 
 In this example we show:

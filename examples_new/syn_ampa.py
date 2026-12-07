@@ -16,7 +16,7 @@ In this example we show:
 """
 
 import brian2 as b
-from brian2.units import ms, mV, nS, pF
+from brian2.units import ms, mV, nS, pA, pF
 
 from dendrify import Dendrite, NeuronModel, Soma
 
@@ -59,8 +59,8 @@ b.run(80*ms)
 time = M.t/ms
 vd1 = M.V_dend1[0]/mV
 vd2 = M.V_dend2[1]/mV
-ampa1 = M.I_AMPA_slow_dend1[0]/nS
-ampa2 = M.I_AMPA_fast_dend2[1]/nS
+ampa1 = M.I_AMPA_slow_dend1[0]/pA
+ampa2 = M.I_AMPA_fast_dend2[1]/pA
 
 fig, axes = b.subplots(2, 1, sharex=True, figsize=(6, 6))
 ax0, ax1 = axes
@@ -75,7 +75,7 @@ ax1.set_title('Excitatory postsynaptic currents')
 ax1.plot(time, ampa1, c='black', label='slow rise')
 ax1.plot(time, ampa2, c='crimson', label='instant rise')
 ax1.set_xlabel('Time (ms)')
-ax1.set_ylabel('Current (nS)')
+ax1.set_ylabel('Current (pA)')
 ax1.legend()
 
 fig.tight_layout()

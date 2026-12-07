@@ -1,5 +1,5 @@
-Point-neuron models
-===================
+Somatic models
+==============
 
 .. toctree::
    :maxdepth: 1

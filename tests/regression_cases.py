@@ -198,7 +198,8 @@ CADEX_PARAMS = {'Vth': -50*mV, 'DeltaT': 2*mV, 'tauA': 200*ms, 'gAmax': 10*nS,
 
 
 def case_point_cadex():
-    """examples_new/point_cadex.py (free and clamped V during refractoriness)"""
+    """CAdEx with free and clamped V during refractoriness (the model of the
+    former examples_new/point_cadex.py)"""
     models, arrays = {}, {}
     groups = []
     for label, clamp in (('free', False), ('clamped', True)):

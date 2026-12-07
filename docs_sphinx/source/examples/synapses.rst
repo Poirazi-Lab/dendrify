@@ -8,3 +8,4 @@ Synaptic models
    syn_ampa
    syn_nmda
    syn_gaba
+   syn_gaba_b

@@ -86,6 +86,7 @@ making it possible to study the impact of dendrites on network-level functions.
    :caption: Reference documentation
 
    api/classes
+   api/functions
    api/models
    genindex
 

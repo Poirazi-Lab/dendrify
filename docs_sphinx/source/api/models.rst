@@ -209,7 +209,7 @@ Spike mechanism:
 
 
 Conductance-Based Adaptive Exponential Integrate-and-Fire
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 .. math::
 
    C\dfrac{dV}{dt}=-g_L(V-E_L)+g_L\Delta_T\exp\left(\dfrac{V-V_T}{\Delta_T}\right)+g_A(E_A-V)+I
@@ -259,7 +259,7 @@ Spike mechanism:
 
 **Examples:**
 
-* :doc:`../examples/point_cadex`
+* :doc:`../examples/point_adaptation`
 
 ----
 

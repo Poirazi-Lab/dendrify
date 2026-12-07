@@ -24,7 +24,7 @@ from dendrify import Dendrite, NeuronModel, Soma
 
 b.prefs.codegen.target = 'numpy'  # faster for simple simulations
 
-# Create a simple 3-compartment neuron model
+# Create a simple 2-compartment neuron model
 soma = Soma('soma', cm_abs=100*pF, gl_abs=10*nS)
 dend = Dendrite('dend', cm_abs=50*pF, gl_abs=5*nS)
 dend.synapse('NMDA', tag='foo', g=2*nS, t_rise=10*ms, t_decay=60*ms)
@@ -35,18 +35,16 @@ model = NeuronModel([(soma, dend, 10*nS)], v_rest=-70*mV)
 # Create 2 neurons (no somatic spiking for simplicity)
 neurons = model.make_neurongroup(2, method='euler')
 
-# Each neuron receives a spike at t=10ms at different dendrites
+# Each neuron receives a spike on its dendrite at t=100 ms
 input_spikes = b.SpikeGeneratorGroup(2, [0, 1], [100, 100]*ms)
-slow_ampa = b.Synapses(input_spikes, neurons, on_pre='s_NMDA_foo_dend += 1')
-slow_ampa.connect(i=0, j=0)
-fast_ampa = b.Synapses(input_spikes, neurons, on_pre='s_NMDA_foo_dend += 1')
-fast_ampa.connect(i=1, j=1)
+nmda = b.Synapses(input_spikes, neurons, on_pre='s_NMDA_foo_dend += 1')
+nmda.connect(j='i')  # input i -> neuron i
 
 # Create monitors
 variables = ['V_dend', 'I_NMDA_foo_dend']
 M = b.StateMonitor(neurons, variables, record=True)
 
-# Run the simulation
+# Run the simulation; neuron 1 is depolarised by a current before the spike
 b.run(20*ms)
 neurons[1].I_ext_dend = 200*pA
 b.run(240*ms)
@@ -54,7 +52,7 @@ b.run(240*ms)
 # Visualize results
 time = M.t/ms
 vd1, vd2 = M.V_dend[0]/mV, M.V_dend[1]/mV
-nmda1, nmda2 = M.I_NMDA_foo_dend[0]/nS, M.I_NMDA_foo_dend[1]/nS
+nmda1, nmda2 = M.I_NMDA_foo_dend[0]/pA, M.I_NMDA_foo_dend[1]/pA
 
 fig, axes = b.subplots(2, 1, sharex=True, figsize=(6, 6))
 ax0, ax1 = axes
@@ -69,7 +67,7 @@ ax1.set_title('Excitatory postsynaptic currents')
 ax1.plot(time, nmda1, c='black', label='Activation at rest')
 ax1.plot(time, nmda2, c='crimson', label='Activation at higher\nvoltage')
 ax1.set_xlabel('Time (ms)')
-ax1.set_ylabel('Current (nS)')
+ax1.set_ylabel('Current (pA)')
 ax1.legend()
 
 fig.tight_layout()

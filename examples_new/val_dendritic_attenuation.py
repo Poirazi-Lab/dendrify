@@ -18,7 +18,7 @@ In this example, we show:
 """
 
 import brian2 as b
-from brian2.units import cm, ms, mV, ohm, pA, pF, uF, um, uS
+from brian2.units import cm, ms, mV, ohm, pA, uF, um, uS
 
 from dendrify import Dendrite, NeuronModel, Soma
 
