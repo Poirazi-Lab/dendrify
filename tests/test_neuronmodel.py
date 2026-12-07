@@ -171,8 +171,6 @@ def test_make_neurongroup_passes_kwargs():
     assert g.name == 'pyramidal'
 
 
-@pytest.mark.xfail(reason="A1: dSpike resetter has a string 'order', which crashes "
-                          "scheduling next to other objects in 'after_resets'")
 def test_user_operation_next_to_dspike_resetter():
     g = two_comp(dspikes=True).make_neurongroup(1)
 

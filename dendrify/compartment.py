@@ -21,8 +21,6 @@ import pprint as pp
 from typing import Optional, Union
 
 import numpy as np
-from brian2 import defaultclock
-from brian2.core.functions import timestep
 from brian2.units import Quantity, ms, pA, second, siemens, volt
 
 from .ephysproperties import EphysProperties
@@ -796,15 +794,18 @@ class Dendrite(Compartment):
 
            **RISE PHASE:**\n
            When the dendritic voltage crosses the dSpike threshold AND the
-           refractory period has elapsed. This triggers the instant activation
-           of a positive current that is deactivated after a specified amount
-           of time (``duration_rise``). Also a new refractory period begins.
+           refractory period has elapsed AND the previous dSpike has finished.
+           This triggers the activation of a positive current, from the next
+           time step, that lasts exactly ``duration_rise``. Also a new
+           refractory period begins, counted from this onset.
 
            **FALL PHASE:**\n
-           This phase starts automatically with a delay (``offset_fall``) after
-           the dSpike threshold is crossed. A negative current is activated
-           instantly and then is deactivated after a specified amount of time
-           (``duration_fall``). 
+           This phase starts automatically ``offset_fall`` after the onset of
+           the rise phase. A negative current is activated and lasts exactly
+           ``duration_fall``.
+
+           All durations are times, converted with the simulation's current
+           ``dt``, so they stay exact if ``dt`` is changed (also between runs).
 
         Parameters
         ----------
@@ -831,7 +832,12 @@ class Dendrite(Compartment):
         offset_fall : ~brian2.units.fundamentalunits.Quantity, optional
             The delay between the activation of g_rise and that of g_fall.
         refractory : ~brian2.units.fundamentalunits.Quantity, optional
-            The time interval required before dSpike can be activated again.
+            The minimum time between the onsets of two dSpikes. A dSpike can
+            also never start while the previous one is still active, so the
+            effective refractory period is at least the dSpike's own length
+            (``offset_fall + duration_fall`` or ``duration_rise``). For example,
+            a 500 ms current followed by 50 ms of recovery needs
+            ``refractory=550*ms``.
         """
 
         # The following code creates all necessary equations for dspikes:
@@ -863,24 +869,32 @@ class Dendrite(Compartment):
         current_rise_eqs = f"I_rise_{event_id} = g_rise_{event_id} * (E_rise_{name}-V_{comp})  :amp"
         current_fall_eqs = f"I_fall_{event_id} = g_fall_{event_id} * (E_fall_{name}-V_{comp})  :amp"
 
-        # Ion conductances
+        # Timing is computed from the elapsed time since the dSpike onset,
+        # converted to steps with the group's current dt (as Brian does for
+        # refractoriness). Durations are times, so the mechanism stays exact
+        # when dt differs from, or changes after, the configuration.
+        # Windows are half-open: each lasts exactly the requested duration.
+        elapsed = f"timestep(t - spiketime_{event_id}, dt)"
+        rise_end = f"timestep(duration_rise_{event_id}, dt)"
+        fall_start = f"timestep(offset_fall_{event_id}, dt)"
+        fall_end = f"{fall_start} + timestep(duration_fall_{event_id}, dt)"
         g_rise_eqs = (
             f"g_rise_{event_id} = "
             f"g_rise_max_{event_id} * "
-            f"int(t_in_timesteps <= spiketime_{event_id} + duration_rise_{event_id}) * "
+            f"int({elapsed} < {rise_end}) * "
             f"gate_{event_id} "
             ":siemens"
         )
         g_fall_eqs = (
             f"g_fall_{event_id} = "
             f"g_fall_max_{event_id} * "
-            f"int(t_in_timesteps <= spiketime_{event_id} + offset_fall_{event_id} + duration_fall_{event_id}) * "
-            f"int(t_in_timesteps >= spiketime_{event_id} + offset_fall_{event_id}) *  "
+            f"int({elapsed} >= {fall_start}) * "
+            f"int({elapsed} < {fall_end}) * "
             f"gate_{event_id} "
             ":siemens"
         )
-        spiketime = f'spiketime_{event_id}  :1'  # in units of timestep
-        gate = f'gate_{event_id}  :1'  # zero or one
+        spiketime = f'spiketime_{event_id}  :second'  # onset of the last dSpike
+        gate = f'gate_{event_id}  :1'  # 0 before the first dSpike, then 1
 
         # Add equations to a compartment
         self._equations = inject_current(self._equations, comp,
@@ -892,14 +906,21 @@ class Dendrite(Compartment):
 
         # Create and add custom dspike event
         event_name = f"spike_{event_id}"
+        # A new dSpike may start (its currents act from the next step) once
+        # the refractory period since the last onset has passed AND the last
+        # dSpike has finished (no re-triggering while a window is open).
+        next_step = f"{elapsed} + 1"
         condition = (f"V_{comp} >= Vth_{event_id} and "
-                     f"t_in_timesteps >= spiketime_{event_id} + refractory_{event_id} * gate_{event_id}"
+                     f"(gate_{event_id} == 0 or "
+                     f"({next_step} >= timestep(refractory_{event_id}, dt) and "
+                     f"{next_step} >= {rise_end} and "
+                     f"{next_step} >= {fall_end}))"
                      )
 
         self._events[event_name] = condition
 
         # Specify what is going to happen inside run_on_event()
-        action = {f"spike_{event_id}": f"spiketime_{event_id} = t_in_timesteps; gate_{event_id} = 1"}
+        action = {f"spike_{event_id}": f"spiketime_{event_id} = t; gate_{event_id} = 1"}
         if not self._event_actions:
             self._event_actions = action
         else:
@@ -909,18 +930,19 @@ class Dendrite(Compartment):
         if not self._dspike_params:
             self._dspike_params = {}
 
-        dt = defaultclock.dt
-
+        check_units(threshold, volt, 'threshold')
+        check_units(g_rise, siemens, 'g_rise')
+        check_units(g_fall, siemens, 'g_fall')
         params = [
             threshold,
             g_rise,
             g_fall,
             self._ionic_param(reversal_rise),
             self._ionic_param(reversal_fall),
-            self._timestep(duration_rise, dt),
-            self._timestep(duration_fall, dt),
-            self._timestep(offset_fall, dt),
-            self._timestep(refractory, dt)]
+            self._time_param(duration_rise),
+            self._time_param(duration_fall),
+            self._time_param(offset_fall),
+            self._time_param(refractory)]
 
         variables = [
             f"Vth_{event_id}",
@@ -936,14 +958,14 @@ class Dendrite(Compartment):
         d = dict(zip(variables, params))
         self._dspike_params[event_id] = d
 
-    def _timestep(self,
-                  param: Union[Quantity, None], dt
-                  ) -> Union[int, None]:
+    def _time_param(self,
+                    param: Union[Quantity, None]
+                    ) -> Union[Quantity, None]:
         if param is None:
             return None
         if isinstance(param, Quantity):
             check_units(param, second, 'time parameter')
-            return timestep(param, dt)
+            return param
         raise ValueError(
             f"Please provide a valid time parameter for '{self.name}'."
         )

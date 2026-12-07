@@ -17,8 +17,8 @@ import re
 from copy import deepcopy
 from typing import List, Optional, Tuple, Union
 
-from brian2 import NeuronGroup, Synapses, defaultclock
-from brian2.units import Quantity, ms, pA, second
+from brian2 import NeuronGroup, Synapses
+from brian2.units import Quantity, ms, pA, second, volt
 
 from .compartment import Compartment, Dendrite, Soma, synapse_template_key
 from .ephysproperties import EphysProperties
@@ -334,21 +334,23 @@ class NeuronModel:
         offset_fall : ~brian2.units.fundamentalunits.Quantity, optional
             The delay between the activation of g_rise and that of g_fall.
         refractory : ~brian2.units.fundamentalunits.Quantity, optional
-            The time interval required before dSpike can be activated again.
+            The minimum time between the onsets of two dSpikes; a dSpike can
+            also not start while the previous one is still active (see
+            :meth:`.Dendrite.dspikes`).
         """
 
         for comp in self._compartments:
             if isinstance(comp, Dendrite) and comp._dspike_params:
                 event_id = f"{event_name}_{comp.name}"
                 if event_id in comp._dspike_params:
-                    dt = defaultclock.dt
+                    check_units(threshold, volt, 'threshold')
                     d = {f"Vth_{event_id}": threshold,
-                        f"duration_rise_{event_id}": comp._timestep(duration_rise, dt),
-                        f"duration_fall_{event_id}": comp._timestep(duration_fall, dt),
+                        f"duration_rise_{event_id}": comp._time_param(duration_rise),
+                        f"duration_fall_{event_id}": comp._time_param(duration_fall),
                         f"E_rise_{event_name}": comp._ionic_param(reversal_rise),
                         f"E_fall_{event_name}": comp._ionic_param(reversal_fall),
-                        f"offset_fall_{event_id}": comp._timestep(offset_fall, dt),
-                        f"refractory_{event_id}": comp._timestep(refractory, dt)}
+                        f"offset_fall_{event_id}": comp._time_param(offset_fall),
+                        f"refractory_{event_id}": comp._time_param(refractory)}
                     # Only the arguments that were given change; the others
                     # keep their current values.
                     comp._dspike_params[event_id].update(
@@ -473,7 +475,10 @@ class NeuronModel:
                 for event, action in self.event_actions.items():
                     if show:
                         print(f"run_on_event('{event}', '{action}')")
-                    group.run_on_event(event, action, order='before_groups')
+                    # 'before_groups': the action runs at the start of the
+                    # step after the event, before the state update, which
+                    # matches the reference (numpy) implementation.
+                    group.run_on_event(event, action, when='before_groups')
 
         ap_reset = None
         if use_second_reset:

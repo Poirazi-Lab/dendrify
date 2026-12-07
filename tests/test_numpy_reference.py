@@ -62,8 +62,6 @@ def test_reference_exercises_refractoriness():
     assert len(crossings) >= 5
 
 
-@pytest.mark.xfail(reason="A1 + A2: Dendrify schedules dSpike actions 'after_resets' "
-                          "and uses inclusive window ends")
 def test_dendrify_matches_numpy_reference():
     vs_ref, vd_ref = numpy_reference(0.3)
     vs, vd = dendrify_model(0.3)

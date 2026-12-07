@@ -121,7 +121,6 @@ def test_dspike_rise_duration():
     assert rise[0][1] == pytest.approx(1.2)
 
 
-@pytest.mark.xfail(reason="A2: fall window opens one dt early")
 def test_dspike_fall_duration_and_offset():
     rise, fall = windows(dspike_neuron(), [(DT, 20*ms)])
     assert fall[0][1] == pytest.approx(2.4)
@@ -136,7 +135,6 @@ def test_dspike_refractoriness():
     assert intervals.min() == pytest.approx(5.0)
 
 
-@pytest.mark.xfail(reason="A3: durations frozen to the dt at configuration time")
 def test_dspike_windows_with_dt_set_after_configuration():
     model = dspike_neuron()
     b.defaultclock.dt = 0.025*ms
@@ -145,14 +143,19 @@ def test_dspike_windows_with_dt_set_after_configuration():
     assert fall[0][1] == pytest.approx(2.4)
 
 
-@pytest.mark.xfail(reason="A3: dt switched between runs during a dSpike")
 def test_dspike_windows_across_dt_switch():
     model = dspike_neuron(refractory=5*ms)
     rise, fall = windows(model, [(0.1*ms, 8.7*ms), (0.025*ms, 12*ms), (0.1*ms, 10*ms)])
-    for onset, duration in rise:
+    end = 8.7 + 12 + 10
+    complete_rise = [r for r in rise if r[0] + 1.2 <= end]   # skip pulses cut by the end
+    complete_fall = [f for f in fall if f[0] + 2.4 <= end]
+    assert len(complete_rise) >= 5
+    for onset, duration in complete_rise:
         assert duration == pytest.approx(1.2), onset
-    for onset, duration in fall[:-1]:          # the last one may be cut by the end
+    for onset, duration in complete_fall:
         assert duration == pytest.approx(2.4), onset
+    for r, f in zip(complete_rise, complete_fall):
+        assert f[0] - r[0] == pytest.approx(0.2)
 
 
 def test_dspike_zero_offset():
@@ -231,3 +234,23 @@ def test_second_reset_shapes_the_somatic_spike():
         assert M.V_soma[0][step + 1] == 40*mV          # first reset
         assert M.V_soma[0][step + 9] == -50*mV         # second reset, 0.8 ms later
     assert np.diff(S.t / ms).min() >= 4
+
+
+@pytest.mark.parametrize('refractory,interval', [(50*ms, 500.0), (550*ms, 550.0)])
+def test_long_dspike_is_not_retriggered_while_active(refractory, interval):
+    """A 500 ms Ca-like dSpike under constant suprathreshold drive: it cannot
+    restart while active, so it re-fires after max(refractory, 500 ms)."""
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    dend.dspikes('Ca', g_rise=3*nS, g_fall=0*nS)
+    model = NeuronModel([(soma, dend, 15*nS)], v_rest=-65*mV)
+    model.config_dspikes('Ca', threshold=-35*mV, duration_rise=500*ms,
+                         duration_fall=1*ms, offset_fall=0*ms, refractory=refractory,
+                         reversal_rise='E_Ca', reversal_fall='E_K')
+    g = model.make_neurongroup(1, method='euler')
+    E = b.EventMonitor(g, 'spike_Ca_dend')
+    g.I_ext_dend = 2*nA
+    b.Network(g, E).run(1700*ms)
+    intervals = np.diff(E.t / ms)
+    assert len(intervals) >= 2
+    np.testing.assert_allclose(intervals, interval)
