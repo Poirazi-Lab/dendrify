@@ -1,20 +1,101 @@
 from time import time
 
-from brian2 import Network, NeuronGroup, StateMonitor
+import numpy as np
+from brian2.core.functions import timestep
 from brian2.units import Quantity, ms, mV, mvolt, nS, pA, pF
-from matplotlib.pyplot import draw, rcParams, show, subplots
+from matplotlib.pyplot import rc_context, show, subplots
 from matplotlib.widgets import Button, Slider, TextBox
+
+PLOT_STYLE = {
+    "axes.edgecolor": '0.97',
+    "axes.facecolor": '0.97',
+    "axes.labelsize": 10,
+    "axes.titlesize": 11,
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
+    "grid.color": "0.8",
+    'grid.linestyle': ":",
+    "legend.edgecolor": 'none',
+    "legend.fontsize": 10,
+    "xtick.color": 'none',
+    "xtick.labelcolor": 'black',
+    "xtick.labelsize": 10,
+    "ytick.color": 'none',
+    "ytick.labelcolor": 'black',
+    "ytick.labelsize": 10
+}
+
+
+def simulate_dspike_compartment(C, gL, EL, current, threshold, g_rise, g_fall,
+                                duration_rise, duration_fall, offset_fall,
+                                refractory, reversal_rise, reversal_fall,
+                                idle_period, stim_time, post_stim_time, dt):
+    """
+    Simulates a single compartment with one dSpike mechanism, using exactly the
+    rules of :meth:`.Dendrite.dspikes` (forward Euler, half-open windows,
+    refractoriness counted from the onset, no re-triggering while active).
+
+    All arguments are Brian quantities. The current is injected during
+    ``stim_time``, after ``idle_period``. ``tests/test_playground.py`` checks
+    that the result equals a Dendrify ``Dendrite`` simulated with Brian.
+
+    Returns
+    -------
+    tuple of numpy arrays
+        Time (ms), voltage (mV), rise and fall conductances (nS), each recorded
+        at the start of every time step (like a default StateMonitor).
+    """
+    f = lambda q, unit: float(q / unit)  # noqa: E731  plain floats in SI-like units
+    dt_ms = f(dt, ms)
+    n_idle, n_stim, n_post = (timestep(x, dt) for x in (idle_period, stim_time, post_stim_time))
+    n_steps = n_idle + n_stim + n_post
+    rise_end = timestep(duration_rise, dt)
+    fall_start = timestep(offset_fall, dt)
+    fall_end = fall_start + timestep(duration_fall, dt)
+    wait = max(timestep(refractory, dt), rise_end, fall_end)
+
+    # Work in mV, nS, pF, pA and ms (consistent: nS * mV = pA, pA / pF = mV/ms)
+    C_, gL_, EL_, I_ = f(C, pF), f(gL, nS), f(EL, mV), f(current, pA)
+    vth, g_r, g_f = f(threshold, mV), f(g_rise, nS), f(g_fall, nS)
+    E_r, E_f = f(reversal_rise, mV), f(reversal_fall, mV)
+
+    v = np.empty(n_steps)
+    g_pos = np.zeros(n_steps)
+    g_neg = np.zeros(n_steps)
+    V, onset = EL_, None
+    for k in range(n_steps):
+        v[k] = V
+        gr = gf = 0.0
+        if onset is not None:
+            elapsed = k - onset
+            if elapsed < rise_end:
+                gr = g_r
+            if fall_start <= elapsed < fall_end:
+                gf = g_f
+        g_pos[k], g_neg[k] = gr, gf
+        I_ext = I_ if n_idle <= k < n_idle + n_stim else 0.0
+        V = V + dt_ms * (gL_ * (EL_ - V) + I_ext + gr * (E_r - V) + gf * (E_f - V)) / C_
+        # threshold check after the update; the dSpike starts with the next step
+        if V >= vth and (onset is None or k + 1 - onset >= wait):
+            onset = k + 1
+    t = np.arange(n_steps) * dt_ms
+    return t, v, g_pos, g_neg
 
 
 class Playground:
     """
     A class that creates a graphical user interface for interactively visualizing,
     exploring, and calibrating dendritic spikes in Dendrify.
+
+    The dSpike mechanism is identical to :meth:`.Dendrite.dspikes`; it is
+    simulated with a small dedicated engine so that the plots update instantly
+    when parameters change.
     """
     SIMULATION_PARAMS = {
         'idle_period': 5 * ms,
         'stim_time': 100 * ms,
-        'post_stim_time': 50 * ms
+        'post_stim_time': 50 * ms,
+        'dt': 0.1 * ms
     }
 
     MODEL_PARAMS = {
@@ -36,20 +117,6 @@ class Playground:
         'reversal_rise': [70, 136, 70, (70, 136), mV]
     }
 
-    EQUATIONS = """
-        dV/dt = (gL * (EL-V) + I) / C  :volt
-        I = I_ext + I_pos + I_neg  :amp
-        I_ext  :amp
-        I_pos = g_pos * (reversal_rise-V)  :amp
-        I_neg = g_neg * (reversal_fall-V)  :amp
-        g_pos = g_rise * int(t <= spiketime + duration_rise) * check :siemens
-        g_neg = g_fall * int(t <= spiketime + offset_fall + duration_fall) * int(t >= spiketime + offset_fall) * check   :siemens
-        spiketime  :second
-        check :1
-    """
-
-    EVENT = {'dspike': 'V >= threshold and t >= spiketime + refractory * check'}
-
     def __init__(self):
         self.simulation_params = self.SIMULATION_PARAMS.copy()
         self.model_params = self.MODEL_PARAMS.copy()
@@ -67,23 +134,22 @@ class Playground:
         timeit : bool
             If True, prints the time taken to run a simulation.
         """
-        self._setup_plot()
-        self._create_brian_objects()
-        self.net.store()
-        self._run_simulation()
-        self._initial_plot()
         self.timeit = timeit
+        with rc_context(PLOT_STYLE):
+            self._setup_plot()
+            self._run_simulation()
+            self._initial_plot()
 
         for slider in self.sliders:
             slider.on_changed(self._update_sliders)
-        
+
         for neuron_box in self.neuron_boxes:
             neuron_box.on_submit(self._update_neuron_params)
-            neuron_box.intial_text = neuron_box.text
-        
+            neuron_box.initial_text = neuron_box.text
+
         for sim_box in self.sim_boxes:
             sim_box.on_submit(self._update_simulation_params)
-            sim_box.intial_text = sim_box.text
+            sim_box.initial_text = sim_box.text
 
         self.reset_button.on_clicked(self._reset)
 
@@ -115,7 +181,7 @@ class Playground:
         ----------
         user_slider_params : dict[str, list]
             A dictionary containing the new slider parameters. Valid keys are:
-            
+
             - ``'current'``
             - ``'threshold'``
             - ``'g_rise'``
@@ -125,7 +191,7 @@ class Playground:
             - ``'offset_fall'``
             - ``'refractory'``
             - ``'reversal_rise'``
-            
+
             The corresponding values must be in the format:
             ``[min value, max value, initial value, step, unit]``. The first four
             elements are expected to be integers or floats, while the last element
@@ -136,7 +202,6 @@ class Playground:
         >>> playground.set_slider_params({'current': [0, 300, 150, 5, pA],
         ...                               'threshold': [-65, 0, -30, 1.0, mV]})
         """
-
         self._update_params(self.slider_params, user_slider_params)
 
     def _update_params(self, params, user_params):
@@ -145,29 +210,20 @@ class Playground:
             raise KeyError(f"Invalid keys: {invalid_keys}. Valid keys are: {list(params.keys())}")
         params.update(user_params)
 
-    def _create_brian_objects(self):
-        neuron = NeuronGroup(1, model=self.EQUATIONS, method='euler', events=self.EVENT, namespace=self.model_params)
-        neuron.namespace.update(self._initial_slider_values())
-        neuron.run_on_event('dspike', 'spiketime = t; check = 1')
-        neuron.V = self.model_params['EL']
-        neuron.check = 0
-        M = StateMonitor(neuron, ['V', 'g_pos', 'g_neg'], record=True)
-        net = Network(neuron, M)
-        self.neuron, self.M, self.net = neuron, M, net
+    def _slider_values(self):
+        """Current slider values as quantities."""
+        return {name: slider.val * spec[-1]  # spec = [min, max, init, step, unit]
+                for slider, (name, spec) in zip(self.sliders, self.slider_params.items())}
 
     def _run_simulation(self):
         if self.timeit:
             start = time()
-        self.net.run(self.simulation_params['idle_period'])
-        self.neuron.I_ext = self.sliders[0].val * pA
-        self.net.run(self.simulation_params['stim_time'])
-        self.neuron.I_ext = 0 * pA
-        self.net.run(self.simulation_params['post_stim_time'])
+        self.t, self.V, self.g_pos, self.g_neg = simulate_dspike_compartment(
+            **self.model_params, **self._slider_values(), **self.simulation_params)
         if self.timeit:
             print(f"Simulation run in {time()-start:.4f} s")
 
     def _setup_plot(self):
-        self._configure_plot()
         scale = 0.75
         fig, axes = subplots(2, 1, figsize=[16*scale, 9*scale], sharex=True)
         ax1, ax2 = axes
@@ -189,29 +245,10 @@ class Playground:
         self.fig, self.ax1, self.ax2 = fig, ax1, ax2
 
     def _initial_plot(self):
-        self.line1, = self.ax1.plot(self.M.t / ms, self.M.V[0] / mV)
-        self.line2, = self.ax2.plot(self.M.t / ms, self.M.g_pos[0] / nS, label='g_rise', c='black')
-        self.line3, = self.ax2.plot(self.M.t / ms, -self.M.g_neg[0] / nS, label='- g_fall', c='firebrick')
+        self.line1, = self.ax1.plot(self.t, self.V)
+        self.line2, = self.ax2.plot(self.t, self.g_pos, label='g_rise', c='black')
+        self.line3, = self.ax2.plot(self.t, -self.g_neg, label='- g_fall', c='firebrick')
         self.ax2.legend()
-
-    def _configure_plot(self):
-        rcParams.update({
-            "axes.edgecolor": '0.97',
-            "axes.facecolor": '0.97',
-            "axes.labelsize": 10,
-            "axes.titlesize": 11,
-            "font.family": "Arial",
-            "grid.color": "0.8",
-            'grid.linestyle': ":",
-            "legend.edgecolor": 'none',
-            "legend.fontsize": 10,
-            "xtick.color": 'none',
-            "xtick.labelcolor": 'black',
-            "xtick.labelsize": 10,
-            "ytick.color": 'none',
-            "ytick.labelcolor": 'black',
-            "ytick.labelsize": 10
-        })
 
     def _create_sliders(self, fig):
         sliders = []
@@ -244,7 +281,7 @@ class Playground:
         ]
         text_box_axes[0].set_title('Neuron', fontsize=11, fontweight='bold', loc='left', x=-0.8, y=1.1)
         return text_boxes_widgets
-    
+
     def _create_simulation_boxes(self, fig):
         text_boxes = {
             'idle_period (ms)  ': (self.simulation_params["idle_period"] / ms),
@@ -263,61 +300,50 @@ class Playground:
         for slider in self.sliders:
             slider.reset()
         for neuron_box in self.neuron_boxes:
-            neuron_box.set_val(neuron_box.intial_text)
+            neuron_box.set_val(neuron_box.initial_text)
         for sim_box in self.sim_boxes:
-            sim_box.set_val(sim_box.intial_text)
-    
+            sim_box.set_val(sim_box.initial_text)
+
     def _update_sliders(self, val):
-        self.net.restore()
-        self.neuron.namespace.update({
-            'threshold': self.sliders[1].val * mV,
-            'g_rise': self.sliders[2].val * nS,
-            'g_fall': self.sliders[3].val * nS,
-            'duration_rise': self.sliders[4].val * ms,
-            'duration_fall': self.sliders[5].val * ms,
-            'offset_fall': self.sliders[6].val * ms,
-            'refractory': self.sliders[7].val * ms,
-            'reversal_rise': self.sliders[8].val * mV
-        })
         self._run_simulation()
         self._update_plot()
 
     def _update_neuron_params(self, expr):
-        self.net.restore()
-        self.neuron.namespace.update({
-            'C': float(self.neuron_boxes[0].text) * pF,
-            'gL': float(self.neuron_boxes[1].text) * nS,
-            'EL': float(self.neuron_boxes[2].text) * mV
-        })
+        try:
+            self.model_params.update({
+                'C': float(self.neuron_boxes[0].text) * pF,
+                'gL': float(self.neuron_boxes[1].text) * nS,
+                'EL': float(self.neuron_boxes[2].text) * mV
+            })
+        except ValueError:
+            return  # ignore incomplete or invalid input while typing
         self._run_simulation()
         self._update_plot()
 
     def _update_simulation_params(self, expr):
-        self.net.restore()
-        self.simulation_params.update({
-            'idle_period': float(self.sim_boxes[0].text) * ms,
-            'stim_time': float(self.sim_boxes[1].text) * ms,
-            'post_stim_time': float(self.sim_boxes[2].text) * ms
-        })
+        try:
+            self.simulation_params.update({
+                'idle_period': float(self.sim_boxes[0].text) * ms,
+                'stim_time': float(self.sim_boxes[1].text) * ms,
+                'post_stim_time': float(self.sim_boxes[2].text) * ms
+            })
+        except ValueError:
+            return
         self._run_simulation()
         self._update_plot(change_x=True)
 
     def _update_plot(self, change_x=False):
         if change_x:
-            x = self.M.t / ms
-            self.line1.set_xdata(x)
-            self.line2.set_xdata(x)
-            self.line3.set_xdata(x)
-            self.ax1.set_xlim(left=min(x), right=max(x))
-            self.ax2.set_xlim(left=min(x), right=max(x))
-            
-        self.line1.set_ydata(self.M.V[0] / mV)
-        self.line2.set_ydata(self.M.g_pos[0] / nS)
-        self.line3.set_ydata(-self.M.g_neg[0] / nS)
-        self.ax1.set_ylim(top=max(self.M.V[0] / mV) + 2, bottom=min(self.M.V[0] / mV) - 2)
-        self.ax2.set_ylim(top=max(self.M.g_pos[0] / nS) + 2, bottom=min(-self.M.g_neg[0] / nS) - 2)
-        draw()
+            for line in (self.line1, self.line2, self.line3):
+                line.set_xdata(self.t)
+            self.ax1.set_xlim(left=self.t.min(), right=self.t.max())
+            self.ax2.set_xlim(left=self.t.min(), right=self.t.max())
 
-    def _initial_slider_values(self):
-        return {key: params[2] * params[-1] for key, params in self.slider_params.items()}
-
+        self.line1.set_ydata(self.V)
+        self.line2.set_ydata(self.g_pos)
+        self.line3.set_ydata(-self.g_neg)
+        self.ax1.set_ylim(top=self.V.max() + 2, bottom=self.V.min() - 2)
+        self.ax2.set_ylim(top=self.g_pos.max() + 2, bottom=-self.g_neg.max() - 2)
+        # draw_idle merges the redraw requests that pile up while a slider
+        # is dragged, so the figure is rendered at most once per GUI cycle.
+        self.fig.canvas.draw_idle()

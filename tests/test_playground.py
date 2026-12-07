@@ -1,10 +1,65 @@
-"""Playground runs headless: builds, simulates and reacts to a slider change."""
+"""Playground: its fast engine must equal Dendrify's dSpike mechanism, and the
+GUI must run headless and react to its widgets."""
+import brian2 as b
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
-from brian2.units import ms, nS
+from brian2.units import mV, ms, nS, pA, pF
 
-from dendrify import Playground
+from dendrify import Dendrite, Playground
+from dendrify.playground import simulate_dspike_compartment
+
+BASE = dict(C=80*pF, gL=3*nS, EL=-70*mV, current=120*pA, threshold=-40*mV,
+            g_rise=20*nS, g_fall=20*nS, duration_rise=2*ms, duration_fall=3*ms,
+            offset_fall=1*ms, refractory=5*ms, reversal_rise=70*mV,
+            reversal_fall=-89*mV, idle_period=5*ms, stim_time=100*ms,
+            post_stim_time=50*ms, dt=0.1*ms)
+
+
+def dendrify_compartment(p):
+    """The same single compartment, built from a Dendrite and run with Brian."""
+    b.defaultclock.dt = p['dt']
+    d = Dendrite('d', cm_abs=p['C'], gl_abs=p['gL'], v_rest=p['EL'])
+    d.dspikes('X', threshold=p['threshold'], g_rise=p['g_rise'], g_fall=p['g_fall'],
+              duration_rise=p['duration_rise'], duration_fall=p['duration_fall'],
+              offset_fall=p['offset_fall'], refractory=p['refractory'],
+              reversal_rise=p['reversal_rise'], reversal_fall=p['reversal_fall'])
+    g = b.NeuronGroup(1, d.equations, events=d.events, namespace=d.parameters,
+                      method='euler')
+    for event, action in d._event_actions.items():
+        g.run_on_event(event, action)
+    g.V_d = p['EL']
+    M = b.StateMonitor(g, ['V_d', 'g_rise_X_d', 'g_fall_X_d'], record=0)
+    net = b.Network(g, M)
+    net.run(p['idle_period'])
+    g.I_ext_d = p['current']
+    net.run(p['stim_time'])
+    g.I_ext_d = 0*pA
+    net.run(p['post_stim_time'])
+    return M.V_d[0] / mV, M.g_rise_X_d[0] / nS, M.g_fall_X_d[0] / nS
+
+
+CASES = {
+    'defaults': {},
+    'subthreshold': dict(current=60*pA),
+    'short_refractory': dict(refractory=1*ms),          # shorter than the dSpike
+    'zero_offset': dict(duration_rise=0.5*ms, offset_fall=0*ms, threshold=-50*mV),
+    'ca_like': dict(reversal_rise=136*mV, duration_rise=10*ms, g_fall=5*nS),
+    'fine_dt': dict(dt=0.025*ms),
+}
+
+
+@pytest.mark.parametrize('name', CASES)
+def test_engine_equals_dendrify(name):
+    p = {**BASE, **CASES[name]}
+    t, v, g_pos, g_neg = simulate_dspike_compartment(**p)
+    v_ref, gr_ref, gf_ref = dendrify_compartment(p)
+    assert len(v) == len(v_ref)
+    np.testing.assert_allclose(v, v_ref, rtol=0, atol=1e-9)      # mV, i.e. 1e-12 V
+    np.testing.assert_allclose(g_pos, gr_ref, rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(g_neg, gf_ref, rtol=1e-12, atol=1e-12)
+    if name != 'subthreshold':
+        assert g_pos.max() > 0, "protocol should contain dSpikes"
 
 
 @pytest.fixture
@@ -16,14 +71,13 @@ def playground():
 
 
 def test_initial_simulation_produces_dspikes(playground):
-    assert len(playground.M.t) > 0
-    assert np.max(playground.M.g_pos[0]) > 0
+    assert len(playground.t) == 1550
+    assert np.max(playground.g_pos) > 0
 
 
 def test_slider_change_reruns_simulation(playground):
-    playground.sliders[2].set_val(0)        # g_rise -> 0 nS
-    playground._update_sliders(None)
-    assert np.max(playground.M.g_pos[0]) == 0*nS
+    playground.sliders[2].set_val(0)        # g_rise -> 0 nS (callback reruns)
+    assert np.max(playground.g_pos) == 0
 
 
 def test_invalid_parameter_keys_raise():
@@ -34,7 +88,21 @@ def test_invalid_parameter_keys_raise():
 def test_text_boxes_and_reset(playground):
     playground.neuron_boxes[0].set_val('100')      # C in pF
     playground._update_neuron_params(None)
+    assert playground.model_params['C'] == 100*pF
     playground.sim_boxes[1].set_val('50')          # stimulus duration in ms
     playground._update_simulation_params(None)
     assert playground.simulation_params['stim_time'] == 50*ms
+    assert len(playground.t) == 1050
+    playground.neuron_boxes[0].set_val('abc')      # invalid input is ignored
+    playground._update_neuron_params(None)
+    assert playground.model_params['C'] == 100*pF
     playground._reset(None)
+
+
+def test_update_is_fast(playground):
+    import time
+    start = time.perf_counter()
+    for value in (10, 15, 20):
+        playground.sliders[2].set_val(value)
+    per_update = (time.perf_counter() - start) / 3
+    assert per_update < 0.1, f"{1e3*per_update:.0f} ms per slider update"
