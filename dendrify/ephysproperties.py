@@ -28,13 +28,14 @@ logger = get_logger(__name__)
 
 def default_params() -> dict:
     """
-    Returns the default ephys parameters.
+    Returns a copy of the default ephys parameters. Use
+    :func:`update_default_params` to change them.
 
     Returns
     -------
     dict
     """
-    return EphysProperties.DEFAULT_PARAMS
+    return dict(EphysProperties.DEFAULT_PARAMS)
 
 
 def update_default_params(params: dict) -> None:
@@ -122,9 +123,10 @@ class EphysProperties:
         self.gl_abs = gl_abs
         self.r_axial = r_axial
         self.v_rest = v_rest
-        self.scale_factor = scale_factor if not any([cm_abs, gl_abs]) else None
-        self.spine_factor = spine_factor if not any([cm_abs, gl_abs]) else None
-        self._dimensionless = bool(any([cm_abs, gl_abs]))
+        dimensionless = cm_abs is not None or gl_abs is not None
+        self.scale_factor = None if dimensionless else scale_factor
+        self.spine_factor = None if dimensionless else spine_factor
+        self._dimensionless = dimensionless
         self._check_dimensionless()
 
     def __str__(self):
@@ -143,7 +145,7 @@ class EphysProperties:
         not_dimensionless = [self.length, self.diameter,
                              self.cm, self.gl, self.r_axial]
 
-        if self._dimensionless and any(not_dimensionless):
+        if self._dimensionless and any(x is not None for x in not_dimensionless):
             raise DimensionlessCompartmentError(
                 ("\nRedundant or incompatible parameters were detected "
                  f"during \nthe initialization of '{self.name}'. "
@@ -171,6 +173,24 @@ class EphysProperties:
         if self._dimensionless:
             return None
         return self.scale_factor * self.spine_factor
+
+    def _area(self) -> Quantity | None:
+        """Surface area, or None if it cannot be computed (no warning)."""
+        if self._dimensionless or self.length is None or self.diameter is None:
+            return None
+        return pi * self.length * self.diameter * self._total_area_factor
+
+    def _capacitance(self) -> Quantity | None:
+        if self._dimensionless:
+            return self.cm_abs
+        area = self._area()
+        return None if area is None or self.cm is None else area * self.cm
+
+    def _g_leakage(self) -> Quantity | None:
+        if self._dimensionless:
+            return self.gl_abs
+        area = self._area()
+        return None if area is None or self.gl is None else area * self.gl
 
     @property
     def area(self) -> Quantity | None:
@@ -212,7 +232,7 @@ class EphysProperties:
         :class:`~brian2.units.fundamentalunits.Quantity`
         """
         if self._dimensionless:
-            if self.cm_abs:
+            if self.cm_abs is not None:
                 return self.cm_abs
             logger.warning(
                 "Missing parameter [cm_abs] for '%s', returned None.",
@@ -241,7 +261,7 @@ class EphysProperties:
         :class:`~brian2.units.fundamentalunits.Quantity`
         """
         if self._dimensionless:
-            if self.gl_abs:
+            if self.gl_abs is not None:
                 return self.gl_abs
             logger.warning(
                 "Missing parameter [gl_abs] for '%s', returned None.",
@@ -261,25 +281,19 @@ class EphysProperties:
     def parameters(self) -> dict:
         """
         Returns a dictionary of all the major electrophysiological parameters
-        that describe a single compartment.
+        that describe a single compartment. Values that cannot be computed
+        (e.g. missing geometry) are left out; ``make_neurongroup`` reports
+        them.
 
         Returns
         -------
         dict
         """
         d_out = {}
-        for value, var in zip([self.v_rest, self.capacitance, self.g_leakage],
+        for value, var in zip([self.v_rest, self._capacitance(), self._g_leakage()],
                               ['EL', 'C', 'gL']):
-            if value:
-                if self.name:
-                    d_out[f"{var}_{self.name}"] = value
-                else:
-                    d_out[f"{var}"] = value
-            else:
-                logger.error(
-                    "Could not resolve [%s_%s] for '%s'.",
-                    var, self.name, self.name
-                )
+            if value is not None:
+                d_out[f"{var}_{self.name}" if self.name else var] = value
         d_out.update(self.DEFAULT_PARAMS)
         return d_out
 

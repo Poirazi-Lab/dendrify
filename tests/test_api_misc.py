@@ -108,8 +108,6 @@ def test_model_level_area_params_rejected_for_dimensionless():
         NeuronModel([(soma, dend, 15*nS)], cm=1*uF/cm**2)
 
 
-@pytest.mark.xfail(reason="A16: a misspelled variable in second_reset becomes a "
-                          "temporary, so the second reset silently does nothing")
 def test_second_reset_with_unknown_variable_raises():
     with pytest.raises(ValueError):
         model().make_neurongroup(1, threshold='V_soma > -40*mV', reset='V_soma = 40*mV',
@@ -136,3 +134,107 @@ def test_point_accessors_and_str():
 def test_point_and_compartment_norm_factor_agree():
     np.testing.assert_allclose(PointNeuronModel.g_norm_factor(2*ms, 7*ms),
                                Compartment.g_norm_factor(2*ms, 7*ms))
+
+
+# --------------------------------------------------------------------------- #
+# Validation added in Dendrify 3 (Phase 2)
+# --------------------------------------------------------------------------- #
+def test_mechanism_needs_total_current_line():
+    c = Soma('soma', cm_abs=1*pF, gl_abs=1*nS)
+    c.replace_equations('I_soma = I_ext_soma', 'I_soma = 2*I_ext_soma')
+    with pytest.raises(ValueError, match='sums all currents'):
+        c.synapse('AMPA', tag='x', g=1*nS, t_decay=2*ms)
+    p = PointNeuronModel(cm_abs=1*pF, gl_abs=1*nS)
+    p._equations = p._equations.replace('I = I_ext', 'I = 2*I_ext')
+    with pytest.raises(ValueError, match='sums all currents'):
+        p.noise()
+
+
+@pytest.mark.parametrize('kwargs,message', [
+    (dict(g=1*ms, t_decay=2*ms), "'g'"),
+    (dict(g=1*nS, t_decay=2*mV), "'t_decay'"),
+    (dict(g=1*nS, t_rise=1*ms), "without 't_decay'"),
+    (dict(g=1*nS, t_rise=0*ms, t_decay=2*ms), 'positive'),
+    (dict(g=1*nS, t_rise=2*ms, t_decay=2*ms, scale_g=True), 'scale_g'),
+])
+def test_synapse_argument_validation(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        Soma('soma').synapse('AMPA', tag='x', **kwargs)
+
+
+def test_scale_g_without_kinetics_warns(caplog):
+    with caplog.at_level(logging.WARNING):
+        Soma('soma').synapse('AMPA', tag='x', g=1*nS, t_decay=2*ms, scale_g=True)
+    assert 'scale_g' in caplog.text
+
+
+def test_connect_validates_units_and_cylinder_name():
+    a, b = Soma('a', cm_abs=1*pF, gl_abs=1*nS), Dendrite('b', cm_abs=1*pF, gl_abs=1*nS)
+    with pytest.raises(ValueError):
+        a.connect(b, g=10*ms)
+    g1 = Soma('a', length=10*um, diameter=1*um)
+    g2 = Dendrite('b', length=10*um, diameter=1*um)
+    with pytest.raises(ValueError, match="neither"):
+        g1.connect(g2, g='cylinder_c')
+
+
+def test_second_reset_needs_refractory():
+    with pytest.raises(ValueError, match='refractory'):
+        model().make_neurongroup(1, threshold='V_soma > -40*mV', reset='V_soma = 40*mV',
+                                 second_reset='V_soma = -50*mV', spike_width=0.8*ms)
+
+
+def test_second_reset_allows_used_temporaries():
+    group, ap_reset = model().make_neurongroup(
+        1, threshold='V_soma > -40*mV', reset='V_soma = 40*mV',
+        second_reset='v_new = -50*mV; V_soma = v_new', spike_width=0.8*ms,
+        refractory=4*ms)
+    assert ap_reset is not None
+
+
+def test_missing_resting_potential_warns_and_skips(caplog):
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    m = NeuronModel([(soma, dend, 15*nS)])
+    with caplog.at_level(logging.WARNING):
+        g = m.make_neurongroup(1)
+    assert 'EL_soma' in caplog.text and 'V_soma was not initialised' in caplog.text
+    assert g.V_soma[0] == 0*mV
+    with caplog.at_level(logging.WARNING):
+        PointNeuronModel(cm_abs=1*pF, gl_abs=1*nS).make_neurongroup(1)
+    assert 'V was not initialised' in caplog.text
+
+
+def test_as_graph_returns_figure_and_handles_no_soma():
+    import matplotlib.pyplot as plt
+    d1 = Dendrite('d1', cm_abs=1*pF, gl_abs=1*nS)
+    d2 = Dendrite('d2', cm_abs=1*pF, gl_abs=1*nS)
+    fig, ax = NeuronModel([(d1, d2, 1*nS)], v_rest=-65*mV).as_graph(seed=1)
+    assert ax.get_title() == 'Model graph'
+    plt.close('all')
+
+
+def test_log_messages_printed_once():
+    """Dendrify's own handler prints when the application has not configured
+    logging, and stays silent when it has (the application's handlers then
+    print the message through propagation), so nothing is printed twice."""
+    import io
+
+    from dendrify.utils import get_logger
+    log = get_logger('dendrify.test')
+    handler = next(h for h in logging.getLogger('dendrify').handlers
+                   if getattr(h, '_dendrify_handler', False))
+    root = logging.getLogger()
+    saved_handlers, saved_stream = root.handlers[:], handler.stream
+    own, app = io.StringIO(), io.StringIO()
+    try:
+        handler.stream = own
+        root.handlers = []
+        log.warning('first')
+        root.addHandler(logging.StreamHandler(app))
+        log.warning('second')
+    finally:
+        root.handlers = saved_handlers
+        handler.stream = saved_stream
+    assert own.getvalue().count('first') == 1 and 'second' not in own.getvalue()
+    assert app.getvalue().count('second') == 1

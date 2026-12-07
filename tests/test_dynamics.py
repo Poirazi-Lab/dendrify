@@ -155,7 +155,6 @@ def test_dspike_windows_across_dt_switch():
         assert duration == pytest.approx(2.4), onset
 
 
-@pytest.mark.xfail(reason="A9: offset_fall=0*ms is treated as missing")
 def test_dspike_zero_offset():
     rise, fall = windows(dspike_neuron(offset_fall=0*ms), [(DT, 20*ms)])
     assert fall[0][0] == pytest.approx(rise[0][0])
@@ -179,7 +178,6 @@ def test_noise_stationary_statistics():
     assert np.mean(values) == pytest.approx(2, abs=0.5)
 
 
-@pytest.mark.xfail(reason="A13: rk4 silently halves the noise amplitude")
 def test_noise_with_rk4_raises():
     with pytest.raises(Exception):
         noisy_point().make_neurongroup(10, method='rk4')

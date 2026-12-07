@@ -83,13 +83,11 @@ def test_update_default_params_changes_defaults():
     assert physical().parameters['E_GABA'] == -70*mV
 
 
-@pytest.mark.xfail(reason="A14: default_params() returns the live dict")
 def test_default_params_returns_a_copy():
     d = dendrify.default_params()
     d['E_GABA'] = -1*mV
     assert EphysProperties.DEFAULT_PARAMS['E_GABA'] == -80*mV
 
 
-@pytest.mark.xfail(reason="A9: v_rest=0*mV is treated as missing")
 def test_zero_resting_potential_is_kept():
     assert physical(v_rest=0*mV).parameters['EL_d'] == 0*mV

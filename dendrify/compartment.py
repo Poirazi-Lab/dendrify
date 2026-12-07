@@ -23,14 +23,46 @@ from typing import Optional, Union
 import numpy as np
 from brian2 import defaultclock
 from brian2.core.functions import timestep
-from brian2.units import Quantity, ms, pA
+from brian2.units import Quantity, ms, pA, second, siemens, volt
 
 from .ephysproperties import EphysProperties
-from .equations import library
+from .equations import MEMBRANE_MODELS, SYNAPTIC_CHANNELS, library
 from .utils import (DimensionlessCompartmentError, DuplicateEquationsError,
-                    get_logger)
+                    check_units, get_logger, inject_current)
 
 logger = get_logger(__name__)
+
+
+
+def synapse_template_key(channel, g, t_rise, t_decay, scale_g):
+    """Validate the arguments of ``synapse()`` and return the library key of
+    the synaptic model: ``channel`` (instant rise) or ``channel + '_rd'``
+    (rise and decay kinetics)."""
+    if channel not in SYNAPTIC_CHANNELS:
+        raise ValueError(
+            f"Unknown synaptic channel '{channel}'. Available channels: "
+            f"{', '.join(SYNAPTIC_CHANNELS)}."
+        )
+    check_units(g, siemens, 'g')
+    check_units(t_rise, second, 't_rise')
+    check_units(t_decay, second, 't_decay')
+    if t_rise is not None:
+        if t_decay is None:
+            raise ValueError(
+                "'t_rise' was given without 't_decay'. Provide both for rise "
+                "and decay kinetics, or only 't_decay' for an instant rise."
+            )
+        if t_rise <= 0*second:
+            raise ValueError(
+                "'t_rise' must be positive. For an instant rise, omit it.")
+        if scale_g and t_rise == t_decay:
+            raise ValueError(
+                "scale_g=True needs t_rise != t_decay (the normalisation "
+                "factor is undefined when they are equal).")
+    if scale_g and (g is None or t_rise is None or t_decay is None):
+        logger.warning(
+            "scale_g=True has no effect: it needs g, t_rise and t_decay.")
+    return f"{channel}_rd" if t_rise is not None else channel
 
 
 class Compartment:
@@ -47,10 +79,10 @@ class Compartment:
         It is also used to distinguish the various compartments belonging to the
         same :class:`.NeuronModel`.
     model : str, optional
-        A keyword for accessing Dendrify's library models. Custom models can
-        also be provided but they should be in the same formattable structure as
-        the library models. Available options: ``'passive'`` (default),
-        ``'adaptiveIF'``, ``'leakyIF'``, ``'adex'``.
+        A keyword for accessing Dendrify's library models. Available options:
+        ``'passive'`` (default), ``'leakyIF'``, ``'adaptiveIF'``, ``'adex'``,
+        ``'cadIF'``. To customise a model, start from one of these and use
+        :meth:`add_equations` / :meth:`replace_equations`.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         A compartment's length.
     diameter : ~brian2.units.fundamentalunits.Quantity, optional
@@ -138,13 +170,12 @@ class Compartment:
         ----------
         model : str
         """
-        # Pick a model template or provide a custom model:
-        if model in library:
-            self._equations = library[model].format('_'+self.name)
-        else:
-            logger.warning(("The model you provided is not found. The default "
-                            "'passive' membrane model will be used instead."))
-            self._equations = library['passive'].format('_'+self.name)
+        if model not in MEMBRANE_MODELS:
+            raise ValueError(
+                f"Unknown model '{model}' for '{self.name}'. Available models: "
+                f"{', '.join(MEMBRANE_MODELS)}."
+            )
+        self._equations = library[model].format('_'+self.name)
 
     def connect(self,
                 other: Compartment,
@@ -195,6 +226,9 @@ class Compartment:
                  )
             )
 
+        # Validate the conductance option before changing any equations
+        ctype, source = self._parse_coupling(other, g)
+
         # Current from Comp2 -> Comp1
         forward_current = 'I_{1}_{0} = (V_{1}-V_{0}) * g_{1}_{0}  :amp'.format(
             self.name, other.name)
@@ -202,19 +236,13 @@ class Compartment:
         backward_current = 'I_{0}_{1} = (V_{0}-V_{1}) * g_{0}_{1}  :amp'.format(
             self.name, other.name)
 
-        # Add them to their respective compartments:
-        self._equations += '\n'+forward_current
-        other._equations += '\n'+backward_current
+        # Add them to their respective compartments and to the total current
+        new_self = inject_current(self._equations + '\n' + forward_current,
+                                  self.name, forward_current.split('=')[0])
+        new_other = inject_current(other._equations + '\n' + backward_current,
+                                   other.name, backward_current.split('=')[0])
+        self._equations, other._equations = new_self, new_other
 
-        # Include them to the I variable (I_ext -> Inj + new_current):
-        self_change = f'= I_ext_{self.name}'
-        other_change = f'= I_ext_{other.name}'
-        self._equations = self._equations.replace(
-            self_change, self_change + ' + ' + forward_current.split('=')[0])
-        other._equations = other._equations.replace(
-            other_change, other_change + ' + ' + backward_current.split('=')[0])
-
-        # add them to connected comps
         if not self._connections:
             self._connections = []
         if not other._connections:
@@ -222,29 +250,35 @@ class Compartment:
 
         g_to_self = f'g_{other.name}_{self.name}'
         g_to_other = f'g_{self.name}_{other.name}'
+        if ctype == 'half_cylinders':
+            self._connections.append((g_to_self, ctype, other._ephys_object))
+            other._connections.append((g_to_other, ctype, self._ephys_object))
+        else:  # 'user' (exact value) or 'cylinder' (of one compartment)
+            self._connections.append((g_to_self, ctype, source))
+            other._connections.append((g_to_other, ctype, source))
 
-        # when g is specified by user
+    def _parse_coupling(self, other: Compartment, g):
+        """Validate a coupling option; return (type, value or ephys object)."""
         if isinstance(g, Quantity):
-            self._connections.append((g_to_self, 'user', g))
-            other._connections.append((g_to_other, 'user', g))
-
-        # when g is a string
-        elif isinstance(g, str):
+            check_units(g, siemens, 'g')
+            return 'user', g
+        if isinstance(g, str):
             if g == 'half_cylinders':
-                self._connections.append((g_to_self, g, other._ephys_object))
-                other._connections.append((g_to_other, g, self._ephys_object))
-
-            elif g.split('_')[0] == "cylinder":
-                ctype, name = g.split('_')
-                comp = self if self.name == name else other
-                self._connections.append(
-                    (g_to_self, ctype, comp._ephys_object))
-                other._connections.append(
-                    (g_to_other, ctype, comp._ephys_object))
-        else:
-            raise ValueError(
-                "Please provide a valid conductance option."
-            )
+                return 'half_cylinders', None
+            if g.startswith('cylinder_'):
+                name = g[len('cylinder_'):]
+                for comp in (self, other):
+                    if comp.name == name:
+                        return 'cylinder', comp._ephys_object
+                raise ValueError(
+                    f"Invalid coupling option '{g}': '{name}' is neither "
+                    f"'{self.name}' nor '{other.name}'."
+                )
+        raise ValueError(
+            f"Invalid coupling option {g!r} for '{self.name}' and "
+            f"'{other.name}'. Use a conductance (e.g. 10*nS), "
+            f"'half_cylinders', 'cylinder_{self.name}' or 'cylinder_{other.name}'."
+        )
 
     def synapse(self, channel: str,
                 tag: str,
@@ -312,16 +346,12 @@ class Compartment:
         else:
             self._synapses = []
 
-        # Switch to rise/decay equations if t_rise & t_decay are provided
-        key = f"{channel}_rd" if all([t_rise, t_decay]) else channel
+        key = synapse_template_key(channel, g, t_rise, t_decay, scale_g)
         current_name = f'I_{channel}_{tag}_{self.name}'
         current_eqs = library[key].format(self.name, tag)
 
-        to_replace = f'= I_ext_{self.name}'
-        self._equations = self._equations.replace(
-            to_replace,
-            f'{to_replace} + {current_name}'
-        )
+        self._equations = inject_current(self._equations, self.name,
+                                         current_name)
         self._equations += '\n'+current_eqs
 
         if not self._params:
@@ -330,32 +360,41 @@ class Compartment:
         weight = f"w_{channel}_{tag}_{self.name}"
         self._params[weight] = 1.0
 
-        # If user provides a value for g, then add it to _params
-        if g:
+        # If user provides values, add them to _params
+        if g is not None:
             self._params[f'g_{channel}_{tag}_{self.name}'] = g
-        if t_rise:
+        if t_rise is not None:
             self._params[f't_{channel}_rise_{tag}_{self.name}'] = t_rise
-        if t_decay:
+        if t_decay is not None:
             self._params[f't_{channel}_decay_{tag}_{self.name}'] = t_decay
-        if scale_g:
-            if all([t_rise, t_decay, g]):
-                norm_factor = Compartment.g_norm_factor(t_rise, t_decay)
-                self._params[f'g_{channel}_{tag}_{self.name}'] *= norm_factor
+        if scale_g and key.endswith('_rd') and g is not None:
+            norm_factor = Compartment.g_norm_factor(t_rise, t_decay)
+            self._params[f'g_{channel}_{tag}_{self.name}'] *= norm_factor
 
         self._synapses.append(synapse_id)
 
     def noise(self, tau: Quantity = 20*ms, sigma: Quantity = 1*pA,
               mean: Quantity = 0*pA):
         """
-        Adds a stochastic noise current. For more information see the Noise
-        section: of :doc:`brian2:user/models`
+        Adds a stochastic noise current (Ornstein-Uhlenbeck process). For more
+        information see the Noise section of :doc:`brian2:user/models`.
+
+        .. note::
+
+           The noise term is implemented with ``randn()`` and is exact for
+           the ``'euler'`` method (and for ``'rk2'``, ``'heun'``,
+           ``'milstein'``, ``'exponential_euler'``). ``'rk4'`` averages four
+           random draws per step and would shrink the noise amplitude, so
+           ``make_neurongroup`` rejects it. Brian's ``xi`` is not used because
+           it currently assigns seeded random numbers to compartments in an
+           order that can change between Python sessions.
 
         Parameters
         ----------
         tau : :class:`~brian2.units.fundamentalunits.Quantity`, optional
             Time constant of the Gaussian noise, by default ``20*ms``
         sigma : :class:`~brian2.units.fundamentalunits.Quantity`, optional
-            Standard deviation of the Gaussian noise, by default ``3*pA``
+            Standard deviation of the Gaussian noise, by default ``1*pA``
         mean : :class:`~brian2.units.fundamentalunits.Quantity`, optional
             Mean of the Gaussian noise, by default ``0*pA``
         """
@@ -373,11 +412,8 @@ class Compartment:
                 "https://github.com/Poirazi-Lab/dendrify/issues."
             )
         noise_eqs = library['noise'].format(self.name)
-        to_change = f'= I_ext_{self.name}'
-        self._equations = self._equations.replace(
-            to_change,
-            f'{to_change} + {noise_current}'
-        )
+        self._equations = inject_current(self._equations, self.name,
+                                         noise_current)
         self._equations += '\n'+noise_eqs
 
         # Add _params:
@@ -503,12 +539,7 @@ class Compartment:
             return None
 
         d_out = {}
-        for i in self._connections:
-            # If ephys objects are not created yet
-            if not i[2]:
-                return None
-
-            name, ctype, helper_ephys = i[0], i[1], i[2]
+        for name, ctype, helper_ephys in self._connections:
 
             if ctype == 'half_cylinders':
                 value = EphysProperties.g_couple(
@@ -569,10 +600,10 @@ class Soma(Compartment):
         It is also used to distinguish the various compartments belonging to the
         same :class:`.NeuronModel`.
     model : str, optional
-        A keyword for accessing Dendrify's library models. Custom models can
-        also be provided but they should be in the same formattable structure as
-        the library models. Available options: ``'leakyIF'`` (default),
-        ``'adaptiveIF'``, ``'adex'``.
+        A keyword for accessing Dendrify's library models. Available options:
+        ``'leakyIF'`` (default), ``'passive'``, ``'adaptiveIF'``, ``'adex'``,
+        ``'cadIF'``. To customise a model, start from one of these and use
+        :meth:`add_equations` / :meth:`replace_equations`.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         A compartment's length.
     diameter : ~brian2.units.fundamentalunits.Quantity, optional
@@ -651,7 +682,8 @@ class Dendrite(Compartment):
         same :class:`.NeuronModel`.
     model : str, optional
         A keyword for accessing Dendrify's library models. Dendritic compartments
-        are by default set to ``'passive'``.
+        are by default set to ``'passive'``. Available options: ``'passive'``,
+        ``'leakyIF'``, ``'adaptiveIF'``, ``'adex'``, ``'cadIF'``.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         A compartment's length.
     diameter : ~brian2.units.fundamentalunits.Quantity, optional
@@ -723,7 +755,8 @@ class Dendrite(Compartment):
         events = pp.pformat(self.events, width=120)
         event_names = pp.pformat(self.event_names)
         user = self._ephys_object.__dict__
-        user_clean = pp.pformat({k: v for k, v in user.items() if v})
+        user_clean = pp.pformat({k: v for k, v in user.items()
+                                 if v is not None})
         txt = (f"\nOBJECT\n{6*'-'}\n{self.__class__}\n\n\n"
                f"EQUATIONS\n{9*'-'}\n{equations}\n\n\n"
                f"PARAMETERS\n{10*'-'}\n{parameters}\n\n\n"
@@ -796,7 +829,7 @@ class Dendrite(Compartment):
             The reversal potential of the channel that is activated during the fall
             (repolarization) phase.
         offset_fall : ~brian2.units.fundamentalunits.Quantity, optional
-            The delay for the activation of g_rise.
+            The delay between the activation of g_rise and that of g_fall.
         refractory : ~brian2.units.fundamentalunits.Quantity, optional
             The time interval required before dSpike can be activated again.
         """
@@ -850,11 +883,8 @@ class Dendrite(Compartment):
         gate = f'gate_{event_id}  :1'  # zero or one
 
         # Add equations to a compartment
-        to_replace = f'= I_ext_{comp}'
-        self._equations = self._equations.replace(
-            to_replace,
-            f'{to_replace} + {dspike_currents}'
-        )
+        self._equations = inject_current(self._equations, comp,
+                                         dspike_currents)
         self._equations += '\n'.join(['', current_rise_eqs, current_fall_eqs,
                                       g_rise_eqs, g_fall_eqs,
                                       spiketime, gate]
@@ -909,9 +939,10 @@ class Dendrite(Compartment):
     def _timestep(self,
                   param: Union[Quantity, None], dt
                   ) -> Union[int, None]:
-        if not param:
+        if param is None:
             return None
         if isinstance(param, Quantity):
+            check_units(param, second, 'time parameter')
             return timestep(param, dt)
         raise ValueError(
             f"Please provide a valid time parameter for '{self.name}'."
@@ -922,9 +953,10 @@ class Dendrite(Compartment):
                      ) -> Union[Quantity, None]:
         default_params = EphysProperties.DEFAULT_PARAMS
         valid_params = {k: v for k, v in default_params.items() if k[0] == 'E'}
-        if not param:
+        if param is None:
             return None
         if isinstance(param, Quantity):
+            check_units(param, volt, 'reversal potential')
             return param
         if isinstance(param, str):
             try:

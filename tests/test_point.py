@@ -18,7 +18,6 @@ def test_models_parse(model):
     Equations(point(model).equations)
 
 
-@pytest.mark.xfail(reason="A10: unknown model silently falls back to 'passive'")
 def test_unknown_model_raises():
     with pytest.raises(ValueError):
         PointNeuronModel(model='adEx')

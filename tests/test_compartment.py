@@ -48,7 +48,6 @@ def test_default_models_per_class():
     assert Compartment('c').equations == Dendrite('c').equations  # passive
 
 
-@pytest.mark.xfail(reason="A10: unknown model silently falls back to 'passive'")
 def test_unknown_model_raises():
     with pytest.raises(ValueError):
         Soma('soma', model='adEx')
@@ -111,13 +110,11 @@ def test_same_channel_different_tags():
     assert 'I_AMPA_x_soma' in i_line(c) and 'I_AMPA_y_soma' in i_line(c)
 
 
-@pytest.mark.xfail(reason="validation (plan 2.3): unknown channel gives KeyError")
 def test_unknown_channel_raises_value_error():
     with pytest.raises(ValueError):
         comp().synapse('AMPAR', tag='x', g=1*nS, t_decay=2*ms)
 
 
-@pytest.mark.xfail(reason="A9: g=0*nS is treated as missing")
 def test_zero_conductance_is_kept():
     c = comp()
     c.synapse('AMPA', tag='x', g=0*nS, t_decay=2*ms)
@@ -183,14 +180,12 @@ def test_connect_cylinder_of_named_compartment():
     assert_quantity_close(a.parameters['g_b_a'], b._ephys_object.g_cylinder)
 
 
-@pytest.mark.xfail(reason="A7: 'cylinder_<name>' fails for names with '_'")
 def test_connect_cylinder_name_with_underscore():
     a, b = geometric(Soma, 'soma'), geometric(Dendrite, 'apical_1')
     a.connect(b, g='cylinder_apical_1')
     assert_quantity_close(a.parameters['g_apical_1_soma'], b._ephys_object.g_cylinder)
 
 
-@pytest.mark.xfail(reason="A8: misspelled g string is accepted silently")
 def test_connect_invalid_string_raises_without_side_effects():
     a, b = geometric(Soma, 'a'), geometric(Dendrite, 'b')
     before = a.equations

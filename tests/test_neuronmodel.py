@@ -122,7 +122,6 @@ def test_config_dspikes_sets_parameters():
         assert p[key] is not None
 
 
-@pytest.mark.xfail(reason="A6: partial config_dspikes erases other parameters")
 def test_partial_config_dspikes_keeps_other_parameters():
     m = two_comp(dspikes=True)
     before = dict(m.parameters)
@@ -207,7 +206,6 @@ def test_second_reset_requires_both_arguments(missing):
         two_comp().make_neurongroup(1, **kw)
 
 
-@pytest.mark.xfail(reason="A12: refractory shorter than spike_width is accepted")
 def test_second_reset_rejects_short_refractory():
     with pytest.raises(ValueError):
         two_comp().make_neurongroup(1, **{**SECOND_RESET, 'refractory': 0.3*ms})

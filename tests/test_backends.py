@@ -23,8 +23,6 @@ def test_cython_matches_numpy():
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(reason="A15: make_neurongroup evaluates bool(Synapses), "
-                          "which fails in standalone mode when a second reset is used")
 def test_cpp_standalone_matches_numpy(tmp_path):
     ref = case_backprop()["arrays"]
     b.start_scope()

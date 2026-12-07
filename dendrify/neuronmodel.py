@@ -13,20 +13,74 @@ models.
 """
 
 import pprint as pp
+import re
 from copy import deepcopy
 from typing import List, Optional, Tuple, Union
 
-import numpy as np
 from brian2 import NeuronGroup, Synapses, defaultclock
-from brian2.units import Quantity, ms, pA
+from brian2.units import Quantity, ms, pA, second
 
-from .compartment import Compartment, Dendrite, Soma
+from .compartment import Compartment, Dendrite, Soma, synapse_template_key
 from .ephysproperties import EphysProperties
-from .equations import library_point
+from .equations import MEMBRANE_MODELS, library_point
 from .utils import (DimensionlessCompartmentError, DuplicateEquationsError,
-                    get_logger)
+                    check_units, get_logger, inject_current)
 
 logger = get_logger(__name__)
+
+_ASSIGNMENT = re.compile(r'^\s*([A-Za-z_]\w*)\s*(?:\*\*|//|[-+*/%])?=(?!=)')
+
+
+def _check_noise_method(equations: str, method):
+    """Reject integration methods that miscompute Dendrify's randn() noise.
+
+    The noise term draws a new random number every time the equations are
+    evaluated. 'rk4' averages four evaluations per step and shrinks the noise
+    amplitude (sigma 5.3 instead of 10 pA in tests); single-draw methods
+    ('euler', 'rk2', 'heun', 'milstein', 'exponential_euler') are exact.
+    """
+    if 'randn()' not in equations:
+        return
+    first = method[0] if isinstance(method, (list, tuple)) and method else method
+    if first == 'rk4':
+        raise ValueError(
+            "The model contains a noise current, which cannot be integrated "
+            "with method='rk4' (it would shrink the noise amplitude). Use "
+            "'euler' (recommended), 'rk2', 'heun' or 'milstein'.")
+    if not isinstance(first, str):
+        logger.warning(
+            "The model contains a noise current (randn() in the equations). "
+            "Make sure your custom integration method evaluates it only once "
+            "per time step; otherwise the noise amplitude will be wrong.")
+
+
+def _check_assignments(code: str, variables, argument: str):
+    """Raise if ``code`` assigns to a name that is not a model variable and
+    is never used afterwards. Brian would treat such a name (typically a
+    typo) as a temporary, so the statement would silently have no effect."""
+    statements = [stmt for stmt in re.split(r'[;\n]', code) if stmt.strip()]
+    for k, stmt in enumerate(statements):
+        match = _ASSIGNMENT.match(stmt)
+        if not match or match.group(1) in variables:
+            continue
+        name = match.group(1)
+        later = ';'.join(statements[k + 1:])
+        if not re.search(rf'(?<![\w]){re.escape(name)}(?![\w])', later):
+            raise ValueError(
+                f"'{name}' in {argument}='{code}' is not a variable of the "
+                "model, so this assignment would have no effect. Check the "
+                "spelling (e.g. 'V_soma').")
+
+
+def _report_missing(equations: str, namespace: dict, names: List[str]):
+    """Warn once about basic parameters that are used but undefined."""
+    missing = [n for n in names if n not in namespace and
+               re.search(rf'(?<![\w]){re.escape(n)}(?![\w])', equations)]
+    if missing:
+        logger.warning(
+            "These parameters are used in the equations but have no value: "
+            f"{', '.join(missing)}. Provide them (e.g. v_rest, cm_abs/gl_abs "
+            "or geometry, or add_params) before running the simulation.")
 
 
 class NeuronModel:
@@ -226,25 +280,26 @@ class NeuronModel:
 
         for comp in self._compartments:
             # update v_rest for all compartments if provided
-            if v_rest:
+            if v_rest is not None:
                 comp._ephys_object.v_rest = v_rest
             # prohibit dimensionless compartments from taking area-related params
-            if comp.dimensionless and any(params.values()):
+            given = any(v is not None for v in params.values())
+            if comp.dimensionless and given:
                 raise DimensionlessCompartmentError(
                     f"The dimensionless compartment '{comp.name}' cannot take "
                     "the \nfollowing parameters: "
                     "[cm, gl, r_axial, scale_factor, spine_factor]."
                 )
             # update all other params if provided
-            if not comp.dimensionless and any(params.values()):
+            if not comp.dimensionless and given:
                 for param, value in params.items():
                     # omit spine_factor for Soma
                     if param == 'spine_factor' and isinstance(comp, Soma):
                         continue
-                    if value:
+                    if value is not None:
                         setattr(comp._ephys_object, param, value)
                     # make sure to initialize area factors if not provided
-                    if not value and param in ['scale_factor', 'spine_factor']:
+                    if value is None and param in ['scale_factor', 'spine_factor']:
                         setattr(comp._ephys_object, param, 1.0)
 
     def config_dspikes(self, event_name: str,
@@ -257,7 +312,8 @@ class NeuronModel:
                        refractory: Union[Quantity, None] = None
                        ):
         """
-        Configure the parameters for dendritic spiking.
+        Configure the parameters for dendritic spiking. Only the arguments
+        that are given are changed; all others keep their current values.
 
         Parameters
         ----------
@@ -276,7 +332,7 @@ class NeuronModel:
             The reversal potential of the channel that is activated during the fall
             (repolarization) phase.
         offset_fall : ~brian2.units.fundamentalunits.Quantity, optional
-            The delay for the activation of g_rise.
+            The delay between the activation of g_rise and that of g_fall.
         refractory : ~brian2.units.fundamentalunits.Quantity, optional
             The time interval required before dSpike can be activated again.
         """
@@ -293,7 +349,10 @@ class NeuronModel:
                         f"E_fall_{event_name}": comp._ionic_param(reversal_fall),
                         f"offset_fall_{event_id}": comp._timestep(offset_fall, dt),
                         f"refractory_{event_id}": comp._timestep(refractory, dt)}
-                    comp._dspike_params[event_id].update(d)
+                    # Only the arguments that were given change; the others
+                    # keep their current values.
+                    comp._dspike_params[event_id].update(
+                        {k: v for k, v in d.items() if v is not None})
 
     def make_neurongroup(self,
                          N: int,
@@ -359,22 +418,55 @@ class NeuronModel:
             Otherwise, it returns a tuple of (NeuronGroup, Synapses) objects.
         """
 
+        use_second_reset = second_reset is not None or spike_width is not None
+        if use_second_reset:
+            if second_reset is None or spike_width is None:
+                raise ValueError(
+                    "If you wish to have a more realistic action potential "
+                    "shape, please provide valid values for both "
+                    "[second_reset] and [spike_width].")
+            check_units(spike_width, second, 'spike_width')
+            if refractory is False or refractory is None:
+                raise ValueError(
+                    "A second reset needs a refractory period of at least "
+                    "spike_width; otherwise the neuron spikes again while its "
+                    "voltage is held at the first-reset value.")
+            if isinstance(refractory, Quantity) and refractory < spike_width:
+                raise ValueError(
+                    f"refractory ({refractory}) must be at least spike_width "
+                    f"({spike_width}); a shorter refractory period turns every "
+                    "action potential into a burst of spikes.")
+
+        equations = self.equations
+        namespace = self.parameters
+        _check_noise_method(equations, method)
+        _report_missing(equations, namespace,
+                        [f'{var}_{comp.name}' for comp in self._compartments
+                         for var in ('EL', 'C', 'gL')])
+
         group = NeuronGroup(N,
                             method=method,
                             threshold=threshold,
                             reset=reset,
                             refractory=refractory,
-                            model=self.equations,
+                            model=equations,
                             events=self.events,
-                            namespace=self.parameters,
+                            namespace=namespace,
                             **kwargs)
 
         if init_rest:
             for comp in self._compartments:
+                v_rest = comp._ephys_object.v_rest
+                if v_rest is None:
+                    logger.warning(
+                        "No resting potential for '%s', so V_%s was not "
+                        "initialised. Pass v_rest to the compartment or the "
+                        "NeuronModel, or set it on the group.",
+                        comp.name, comp.name)
+                    continue
                 if show:
-                    print(
-                        f"V_{comp.name} = {repr(comp._ephys_object.v_rest)}")
-                setattr(group, f'V_{comp.name}', comp._ephys_object.v_rest)
+                    print(f"V_{comp.name} = {repr(v_rest)}")
+                setattr(group, f'V_{comp.name}', v_rest)
 
         if init_events:
             if self.event_actions:
@@ -384,25 +476,15 @@ class NeuronModel:
                     group.run_on_event(event, action, order='before_groups')
 
         ap_reset = None
-        if any([second_reset, spike_width]):
-            txt = (
-                "If you wish to have a more realistic action potential shape, "
-                "please provide \nvalid values for both [second_reset] and "
-                "[spike_width]."
-            )
-            if not all([second_reset, spike_width]):
-                raise ValueError(txt)
-            try:
-                ap_reset = Synapses(group, group,
-                                    on_pre=second_reset,
-                                    delay=spike_width,
-                                    namespace=self.parameters)
-                ap_reset.connect(j='i')
+        if use_second_reset:
+            _check_assignments(second_reset, group.variables, 'second_reset')
+            ap_reset = Synapses(group, group,
+                                on_pre=second_reset,
+                                delay=spike_width,
+                                namespace=namespace)
+            ap_reset.connect(j='i')
 
-            except Exception:
-                raise ValueError(txt)
-
-        return (group, ap_reset) if ap_reset else group
+        return (group, ap_reset) if ap_reset is not None else group
 
     def add_params(self, params_dict: dict):
         """
@@ -457,7 +539,7 @@ class NeuronModel:
                 "The equations to be replaced are not found in the model."
             )
 
-    def as_graph(self, figsize: list = [6, 4], fontsize: int = 10, fontcolor: str = 'white',
+    def as_graph(self, figsize: tuple = (6, 4), fontsize: int = 10, fontcolor: str = 'white',
                  scale_nodes: float = 1, color_soma: str = '#4C6C92',
                  color_dendrites: str = '#A7361C', alpha: float = 1,
                  scale_edges: float = 1, seed: Optional[int] = None):
@@ -487,7 +569,11 @@ class NeuronModel:
         seed : int, optional
             Set the random state for deterministic node layouts, by default
             ``None``.
-            .
+
+        Returns
+        -------
+        tuple
+            The matplotlib ``(fig, ax)``, for further customisation or saving.
         """
         import matplotlib.pyplot as plt
         import networkx as nx
@@ -506,9 +592,10 @@ class NeuronModel:
         fig, ax = plt.subplots(figsize=figsize)
         for d in ['right', 'top', 'left', 'bottom']:
             ax.spines[d].set_visible(False)
-        pos = nx.spring_layout(G, fixed=soma, pos={soma[0]: (0, 0)},
-                               k=0.05*scale_edges, iterations=100,
-                               seed=seed)
+        layout = dict(k=0.05*scale_edges, iterations=100, seed=seed)
+        if soma:  # pin the (first) soma at the centre
+            layout.update(fixed=soma[:1], pos={soma[0]: (0, 0)})
+        pos = nx.spring_layout(G, **layout)
         nx.draw_networkx_nodes(G, pos, nodelist=dendrites,
                                node_color=color_dendrites,
                                node_size=1200*scale_nodes, margins=0.1,
@@ -521,6 +608,7 @@ class NeuronModel:
         ax.set_title('Model graph', weight='bold')
         fig.tight_layout()
         plt.show()
+        return fig, ax
 
     @property
     def equations(self) -> str:
@@ -611,10 +699,10 @@ class PointNeuronModel:
     Parameters
     ----------
     model : str, optional
-        A keyword for accessing Dendrify's library models. Custom models can
-        also be provided but they should be in the same formattable structure as
-        the library models. Available options: ``'leakyIF'`` (default),
-        ``'adaptiveIF'``, ``'adex'``.
+        A keyword for accessing Dendrify's library models. Available options:
+        ``'leakyIF'`` (default), ``'passive'``, ``'adaptiveIF'``, ``'adex'``,
+        ``'cadIF'``. To customise a model, start from one of these and use
+        :meth:`add_equations`.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         The point neuron's length.
     diameter : ~brian2.units.fundamentalunits.Quantity, optional
@@ -679,13 +767,12 @@ class PointNeuronModel:
         ----------
         model : str
         """
-        # Pick a model template or provide a custom model:
-        if model in library_point:
-            self._equations = library_point[model]
-        else:
-            logger.warning(("The model you provided is not found. The default "
-                            "'passive' membrane model will be used instead."))
-            self._equations = library_point['passive']
+        if model not in MEMBRANE_MODELS:
+            raise ValueError(
+                f"Unknown model '{model}'. Available models: "
+                f"{', '.join(MEMBRANE_MODELS)}."
+            )
+        self._equations = library_point[model]
 
     def synapse(self,
                 channel: str,
@@ -754,16 +841,11 @@ class PointNeuronModel:
         else:
             self._synapses = []
 
-        # Switch to rise/decay equations if t_rise & t_decay are provided
-        key = f"{channel}_rd" if all([t_rise, t_decay]) else channel
+        key = synapse_template_key(channel, g, t_rise, t_decay, scale_g)
         current_name = f'I_{channel}_{tag}'
         current_eqs = library_point[key].format(tag)
 
-        to_replace = '= I_ext'
-        self._equations = self._equations.replace(
-            to_replace,
-            f'{to_replace} + {current_name}'
-        )
+        self._equations = inject_current(self._equations, '', current_name)
         self._equations += '\n'+current_eqs
 
         if not self._params:
@@ -772,17 +854,16 @@ class PointNeuronModel:
         weight = f"w_{channel}_{tag}"
         self._params[weight] = 1.0
 
-        # If user provides a value for g, then add it to _params
-        if g:
+        # If user provides values, add them to _params
+        if g is not None:
             self._params[f'g_{channel}_{tag}'] = g
-        if t_rise:
+        if t_rise is not None:
             self._params[f't_{channel}_rise_{tag}'] = t_rise
-        if t_decay:
+        if t_decay is not None:
             self._params[f't_{channel}_decay_{tag}'] = t_decay
-        if scale_g:
-            if all([t_rise, t_decay, g]):
-                norm_factor = Compartment.g_norm_factor(t_rise, t_decay)
-                self._params[f'g_{channel}_{tag}'] *= norm_factor
+        if scale_g and key.endswith('_rd') and g is not None:
+            norm_factor = Compartment.g_norm_factor(t_rise, t_decay)
+            self._params[f'g_{channel}_{tag}'] *= norm_factor
 
         self._synapses.append(synapse_id)
 
@@ -797,7 +878,7 @@ class PointNeuronModel:
         tau : :class:`~brian2.units.fundamentalunits.Quantity`, optional
             Time constant of the Gaussian noise, by default ``20*ms``
         sigma : :class:`~brian2.units.fundamentalunits.Quantity`, optional
-            Standard deviation of the Gaussian noise, by default ``3*pA``
+            Standard deviation of the Gaussian noise, by default ``1*pA``
         mean : :class:`~brian2.units.fundamentalunits.Quantity`, optional
             Mean of the Gaussian noise, by default ``0*pA``
         """
@@ -815,11 +896,7 @@ class PointNeuronModel:
                 "https://github.com/Poirazi-Lab/dendrify/issues."
             )
         noise_eqs = library_point['noise']
-        to_change = '= I_ext'
-        self._equations = self._equations.replace(
-            to_change,
-            f'{to_change} + {noise_current}'
-        )
+        self._equations = inject_current(self._equations, '', noise_current)
         self._equations = f"{self._equations}\n{noise_eqs}"
 
         # Add _params:
@@ -840,10 +917,16 @@ class PointNeuronModel:
         Returns:
             NeuronGroup: The created NeuronGroup object.
         """
-        group = NeuronGroup(N, model=self.equations,
-                            namespace=self.parameters,
-                            **kwargs)
-        setattr(group, 'V', self._ephys_object.v_rest)
+        equations = self.equations
+        namespace = self.parameters
+        _check_noise_method(equations, kwargs.get('method', 'euler'))
+        _report_missing(equations, namespace, ['EL', 'C', 'gL'])
+        group = NeuronGroup(N, model=equations, namespace=namespace, **kwargs)
+        if self._ephys_object.v_rest is None:
+            logger.warning("No resting potential was given, so V was not "
+                           "initialised. Pass v_rest or set it on the group.")
+        else:
+            group.V = self._ephys_object.v_rest
         return group
 
     def add_params(self, params_dict: dict):
@@ -942,11 +1025,8 @@ class PointNeuronModel:
 
     @staticmethod
     def g_norm_factor(trise: Quantity, tdecay: Quantity):
-        tpeak = (tdecay*trise / (tdecay-trise)) * np.log(tdecay/trise)
-        factor = (((tdecay*trise) / (tdecay-trise))
-                  * (-np.exp(-tpeak/trise) + np.exp(-tpeak/tdecay))
-                  / ms)
-        return 1/factor
+        """Same as :meth:`.Compartment.g_norm_factor`."""
+        return Compartment.g_norm_factor(trise, tdecay)
 
     @property
     def dimensionless(self) -> bool:

@@ -1,4 +1,13 @@
-# A dictionary that contains templates of frequently used models or strings
+# Templates of frequently used models and mechanisms.
+# In `library`, {0} is the compartment suffix and {1} the synapse tag;
+# `library_point` holds the same models for point neurons (no suffix).
+
+# Membrane models that can be passed as `model=` to Compartment/Soma/Dendrite
+# and PointNeuronModel.
+MEMBRANE_MODELS = ('adex', 'adaptiveIF', 'cadIF', 'leakyIF', 'passive')
+
+# Synaptic channels accepted by `synapse()`.
+SYNAPTIC_CHANNELS = ('AMPA', 'NMDA', 'GABA')
 
 library = {
     # Adaptive exponential integrate & fire:
@@ -13,7 +22,7 @@ library = {
                    'I{0} = I_ext{0}  :amp\n'
                    'I_ext{0}  :amp'),
 
-    # Condactance-based integrate and fire with adaptation:
+    # Conductance-based integrate and fire with adaptation:
     'cadIF': ('dV{0}/dt =  (gL{0}*(EL{0}-V{0}) + I{0} - w{0}) / C{0} :volt \n'
               'w{0} = gA * (V{0}-EA) :amp \n'
               'dgA/dt = (gAmax * (abs(V{0}-EA)) / mV - gA) / tauA :siemens \n'
@@ -48,7 +57,7 @@ library = {
                 'dx_GABA_{1}_{0}/dt = (-x_GABA_{1}_{0}/t_GABA_decay_{1}_{0}) + s_GABA_{1}_{0}/ms  :1\n'
                 'ds_GABA_{1}_{0}/dt = -s_GABA_{1}_{0} / t_GABA_rise_{1}_{0}  :1'),
 
-    # NMDA equations with rise and decay kinetics:
+    # NMDA equations with instant rise (only decay kinetics):
     'NMDA': ('I_NMDA_{1}_{0} = g_NMDA_{1}_{0} * (E_NMDA-V_{0}) * s_NMDA_{1}_{0} / (1 + Mg_con * exp(-Alpha_NMDA*(V_{0}/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_{1}_{0}  :amp\n'
              'ds_NMDA_{1}_{0}/dt = -s_NMDA_{1}_{0}/t_NMDA_decay_{1}_{0}  :1'),
 
@@ -57,7 +66,7 @@ library = {
                 'dx_NMDA_{1}_{0}/dt = (-x_NMDA_{1}_{0}/t_NMDA_decay_{1}_{0}) + s_NMDA_{1}_{0}/ms  :1\n'
                 'ds_NMDA_{1}_{0}/dt = -s_NMDA_{1}_{0} / t_NMDA_rise_{1}_{0}  :1'),
 
-    # Random white noise equations:
+    # Ornstein-Uhlenbeck noise current (randn-based, see Compartment.noise):
     'noise': 'dI_noise_{0}/dt = (mean_noise_{0}-I_noise_{0}) / tau_noise_{0} + sigma_noise_{0} * (sqrt(2/(tau_noise_{0}*dt)) * randn()) :amp'
 }
 
@@ -74,7 +83,7 @@ library_point = {
                    'I = I_ext  :amp\n'
                    'I_ext  :amp'),
 
-    # Condactance-based integrate and fire with adaptation:
+    # Conductance-based integrate and fire with adaptation:
     'cadIF': ('dV/dt =  (gL*(EL-V) + I - w) / C :volt \n'
               'w = gA * (V-EA) :amp \n'
               'dgA/dt = (gAmax * (abs(V-EA)) / mV - gA) / tauA :siemens \n'
@@ -109,7 +118,7 @@ library_point = {
                 'dx_GABA_{0}/dt = (-x_GABA_{0}/t_GABA_decay_{0}) + s_GABA_{0}/ms  :1\n'
                 'ds_GABA_{0}/dt = -s_GABA_{0} / t_GABA_rise_{0}  :1'),
 
-    # NMDA equations with rise and decay kinetics:
+    # NMDA equations with instant rise (only decay kinetics):
     'NMDA': ('I_NMDA_{0} = g_NMDA_{0} * (E_NMDA-V) * s_NMDA_{0} / (1 + Mg_con * exp(-Alpha_NMDA*(V/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_{0}  :amp\n'
              'ds_NMDA_{0}/dt = -s_NMDA_{0}/t_NMDA_decay_{0}  :1'),
 
@@ -118,6 +127,6 @@ library_point = {
                 'dx_NMDA_{0}/dt = (-x_NMDA_{0}/t_NMDA_decay_{0}) + s_NMDA_{0}/ms  :1\n'
                 'ds_NMDA_{0}/dt = -s_NMDA_{0} / t_NMDA_rise_{0}  :1'),
 
-    # Random white noise equations:
+    # Ornstein-Uhlenbeck noise current (randn-based, see Compartment.noise):
     'noise': 'dI_noise/dt = (mean_noise-I_noise) / tau_noise + sigma_noise * (sqrt(2/(tau_noise*dt)) * randn()) :amp'
 }
