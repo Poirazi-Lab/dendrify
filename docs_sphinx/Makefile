@@ -24,3 +24,4 @@ help:
 notebooks:
 	cd "$(SOURCEDIR)/tutorials" && jupyter nbconvert --to notebook --execute --inplace \
 		--ExecutePreprocessor.timeout=600 --ExecutePreprocessor.kernel_name=python3 *.ipynb
+	python strip_paths.py "$(SOURCEDIR)"/tutorials/*.ipynb
