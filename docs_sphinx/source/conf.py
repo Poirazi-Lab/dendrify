@@ -38,6 +38,9 @@ extensions = [
 
 exclude_patterns = ['_build', '**.ipynb_checkpoints']
 autosummary_generate = True
+# section labels are '<document>:<title>', so equal titles on different pages
+# do not clash
+autosectionlabel_prefix_document = True
 nbsphinx_input_prompt = "%.0s"
 nbsphinx_output_prompt = "%.0s"
 autodoc_default_options = {
