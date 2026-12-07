@@ -1,21 +1,27 @@
-# Required
+# Read the Docs configuration
 version: 2
 
-# Set the version of Python and other tools you might need
 build:
-  os: ubuntu-20.04
+  os: ubuntu-24.04
   tools:
-    python: "3.12"
+    # the latest Brian2 requires Python 3.13 or newer
+    python: "3.13"
+  apt_packages:
+    - pandoc   # needed by nbsphinx for the tutorials
 
-# Build documentation in the docs/ directory with Sphinx
+# Build the documentation in docs_sphinx/ with Sphinx (this also runs the
+# examples, see docs_sphinx/source/_ext/dendrify_examples.py)
 sphinx:
-   configuration: docs_sphinx/source/conf.py
+  configuration: docs_sphinx/source/conf.py
 
 formats:
-   - pdf
-   - epub
+  - pdf
+  - epub
 
-# Optionally declare the Python requirements required to build your docs
+# Install Dendrify from this repository, with the documentation tools
 python:
-   install:
-   - requirements: docs_sphinx/source/requirements_docs.txt
+  install:
+    - method: pip
+      path: .
+      extra_requirements:
+        - docs

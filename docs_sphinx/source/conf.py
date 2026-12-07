@@ -6,15 +6,16 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.abspath('../..'))
-sys.path.insert(0, os.path.abspath('../../..'))
-sys.path.insert(0, os.path.abspath('../../dendrify'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+# Document the package of this repository, and load the local extensions.
+sys.path.insert(0, os.path.abspath(os.path.join(HERE, '..', '..')))
+sys.path.insert(0, os.path.join(HERE, '_ext'))
 
-from version import __version__ as release
+from dendrify.version import __version__ as release
 
 # -- Project information -------------------------------------------------------
 project = 'Dendrify'
-copyright = '2023-2025, Michalis Pagkalos. Licensed under the GPL-3.0 License.'
+copyright = '2023-2026, Michalis Pagkalos. Licensed under the GPL-3.0 License.'
 author = 'Michalis Pagkalos'
 
 
@@ -32,9 +33,9 @@ extensions = [
     'nbsphinx',
     'autodocsumm',
     'sphinx_copybutton',
+    'dendrify_examples',   # builds the example pages (see _ext/)
 ]
 
-templates_path = ['_templates']
 exclude_patterns = ['_build', '**.ipynb_checkpoints']
 autosummary_generate = True
 nbsphinx_input_prompt = "%.0s"
@@ -50,8 +51,6 @@ intersphinx_mapping = {
     "brian2cuda": ("https://brian2cuda.readthedocs.io/en/latest/", None),
     "matplotlib": ("https://matplotlib.org/stable/", None)
 }
-
-myst_url_schemes = ["http", "https", ]
 
 # -- HTML settings -------------------------------------------------------------
 def setup(app):

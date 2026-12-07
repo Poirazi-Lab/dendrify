@@ -44,3 +44,21 @@ jobs:
           python -m pip install --upgrade -e ".[test]" brian2 networkx
       - name: Run slow tests
         run: python -m pytest -m slow
+
+  docs:
+    name: documentation (runs the examples; warnings are errors)
+    needs: fast
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pandoc
+        run: sudo apt-get update && sudo apt-get install -y pandoc
+      - name: Install Dendrify with the documentation tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade -e ".[docs]" brian2 networkx
+      - name: Build the HTML documentation
+        run: python -m sphinx -W --keep-going -b html docs_sphinx/source docs_sphinx/build/html

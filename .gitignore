@@ -147,3 +147,16 @@ cadex.py
 
 # Local Claude instructions (never commit)
 CLAUDE.md
+
+# Dendrify docs: example pages and figures generated at build time
+# (docs_sphinx/source/_ext/dendrify_examples.py)
+docs_sphinx/source/examples/comp_*.rst
+docs_sphinx/source/examples/point_*.rst
+docs_sphinx/source/examples/syn_*.rst
+docs_sphinx/source/examples/val_*.rst
+docs_sphinx/source/examples/_static/comp_*.png
+docs_sphinx/source/examples/_static/point_*.png
+docs_sphinx/source/examples/_static/syn_*.png
+docs_sphinx/source/examples/_static/val_*.png
+docs_sphinx/source/examples/_static/playground.png
+docs_sphinx/source/examples/.generated.json
