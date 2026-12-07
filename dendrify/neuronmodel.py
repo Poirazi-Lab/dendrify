@@ -22,7 +22,7 @@ from brian2.units import Quantity, ms, pA, second, volt
 
 from .compartment import Compartment, Dendrite, Soma, synapse_template_key
 from .ephysproperties import EphysProperties
-from .equations import MEMBRANE_MODELS, library_point
+from .equations import MEMBRANE_MODELS, library_point, model_defaults
 from .utils import (DimensionlessCompartmentError, DuplicateEquationsError,
                     check_units, get_logger, inject_current, same_value)
 
@@ -812,6 +812,9 @@ class PointNeuronModel:
                 f"{', '.join(MEMBRANE_MODELS)}."
             )
         self._equations = library_point[model]
+        defaults = model_defaults(model, '')
+        if defaults:
+            self._params = {**defaults, **(self._params or {})}
 
     def synapse(self,
                 channel: str,

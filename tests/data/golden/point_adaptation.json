@@ -65,7 +65,7 @@
   }
  },
  "cadIF": {
-  "equations": "dV/dt =  (gL*(EL-V) + I - w) / C :volt \nw = gA * (V-EA) :amp \ndgA/dt = (gAmax * (abs(V-EA)) / mV - gA) / tauA :siemens \nI = I_ext  :amp \nI_ext  :amp",
+  "equations": "dV/dt =  (gL*(EL-V) + I - w) / C :volt \nw = gA * (V-EA) :amp \ndgA/dt = (gAmax * abs(V-EA) * gamma_A - gA) / tauA :siemens \nI = I_ext  :amp \nI_ext  :amp",
   "parameters": {
    "Alpha_NMDA": 0.062,
    "Beta_NMDA": 3.57,
@@ -126,6 +126,10 @@
    "gL": {
     "dim": "m^-2 kg^-1 s^3 A^2",
     "value": 1.5000000000000002e-08
+   },
+   "gamma_A": {
+    "dim": "m^-2 kg^-1 s^3 A",
+    "value": 1000.0
    },
    "tauA": {
     "dim": "s",

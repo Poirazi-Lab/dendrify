@@ -30,11 +30,7 @@ def test_membrane_model_equations_parse(model):
     Equations(comp(model=model).equations)
 
 
-@pytest.mark.parametrize('model', [
-    *[m for m in MEMBRANE_MODELS if m != 'cadIF'],
-    pytest.param('cadIF', marks=pytest.mark.xfail(
-        reason="A11: cadIF leaves gA/EA/gAmax/tauA unsuffixed")),
-])
+@pytest.mark.parametrize('model', MEMBRANE_MODELS)
 def test_membrane_model_identifiers_are_suffixed(model):
     c = comp(model=model)
     eqs = Equations(c.equations)
@@ -239,3 +235,16 @@ def test_add_params():
     c = comp()
     c.add_params({'foo_soma': 3*mV})
     assert c.parameters['foo_soma'] == 3*mV
+
+
+def test_cadif_in_several_compartments():
+    import brian2 as b
+    from dendrify import NeuronModel
+    soma = Soma('soma', model='cadIF', cm_abs=150*pF, gl_abs=15*nS)
+    dend = Dendrite('dend', model='cadIF', cm_abs=50*pF, gl_abs=5*nS)
+    assert soma.parameters['gamma_A_soma'] == 1/mV      # default steepness
+    m = NeuronModel([(soma, dend, 10*nS)], v_rest=-65*mV)
+    m.add_params({f'{k}_{c}': v for c in ('soma', 'dend') for k, v in
+                  {'EA': -70*mV, 'gAmax': 1*nS, 'tauA': 100*ms}.items()})
+    g = m.make_neurongroup(1, method='euler')
+    b.Network(g).run(1*ms)

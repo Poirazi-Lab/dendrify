@@ -24,7 +24,7 @@ import numpy as np
 from brian2.units import Quantity, ms, pA, second, siemens, volt
 
 from .ephysproperties import EphysProperties
-from .equations import MEMBRANE_MODELS, SYNAPTIC_CHANNELS, library
+from .equations import MEMBRANE_MODELS, SYNAPTIC_CHANNELS, library, model_defaults
 from .utils import (DimensionlessCompartmentError, DuplicateEquationsError,
                     check_units, get_logger, inject_current, same_value)
 
@@ -174,6 +174,9 @@ class Compartment:
                 f"{', '.join(MEMBRANE_MODELS)}."
             )
         self._equations = library[model].format('_'+self.name)
+        defaults = model_defaults(model, '_'+self.name)
+        if defaults:
+            self._params = {**defaults, **(self._params or {})}
 
     def connect(self,
                 other: Compartment,

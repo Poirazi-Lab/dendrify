@@ -9,6 +9,16 @@ MEMBRANE_MODELS = ('adex', 'adaptiveIF', 'cadIF', 'leakyIF', 'passive')
 # Synaptic channels accepted by `synapse()`.
 SYNAPTIC_CHANNELS = ('AMPA', 'NMDA', 'GABA')
 
+# Parameters that some library models need and that get a default value.
+# 'gamma_A' is the steepness of the subthreshold adaptation of 'cadIF'.
+def model_defaults(model: str, suffix: str) -> dict:
+    """Default values of the extra parameters a library model needs."""
+    from brian2.units import mV
+    if model == 'cadIF':
+        # steepness of the subthreshold adaptation (was hardcoded as 1/mV)
+        return {f'gamma_A{suffix}': 1/mV}
+    return {}
+
 library = {
     # Adaptive exponential integrate & fire:
     'adex': ('dV{0}/dt = (gL{0} * (EL{0}-V{0}) + gL{0}*DeltaT{0}*exp((V{0}-Vth{0})/DeltaT{0}) + I{0} - w{0}) / C{0}  :volt\n'
@@ -24,8 +34,8 @@ library = {
 
     # Conductance-based integrate and fire with adaptation:
     'cadIF': ('dV{0}/dt =  (gL{0}*(EL{0}-V{0}) + I{0} - w{0}) / C{0} :volt \n'
-              'w{0} = gA * (V{0}-EA) :amp \n'
-              'dgA/dt = (gAmax * (abs(V{0}-EA)) / mV - gA) / tauA :siemens \n'
+              'w{0} = gA{0} * (V{0}-EA{0}) :amp \n'
+              'dgA{0}/dt = (gAmax{0} * abs(V{0}-EA{0}) * gamma_A{0} - gA{0}) / tauA{0} :siemens \n'
               'I{0} = I_ext{0}  :amp \n'
               'I_ext{0}  :amp'),
 
@@ -86,7 +96,7 @@ library_point = {
     # Conductance-based integrate and fire with adaptation:
     'cadIF': ('dV/dt =  (gL*(EL-V) + I - w) / C :volt \n'
               'w = gA * (V-EA) :amp \n'
-              'dgA/dt = (gAmax * (abs(V-EA)) / mV - gA) / tauA :siemens \n'
+              'dgA/dt = (gAmax * abs(V-EA) * gamma_A - gA) / tauA :siemens \n'
               'I = I_ext  :amp \n'
               'I_ext  :amp'),
 
