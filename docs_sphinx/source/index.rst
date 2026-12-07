@@ -58,6 +58,7 @@ making it possible to study the impact of dendrites on network-level functions.
    self
    installation
    changelog
+   migration
 
 
 .. toctree::

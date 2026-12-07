@@ -1,6 +1,79 @@
 Release notes
 =============
 
+Version 3.0.0
+-------------
+Dendrify 3.0 brings several improvements under the hood. Because of them, some
+older scripts may need small changes, and models with dendritic spikes may give
+slightly different results. See :doc:`migration` for the details.
+
+    * **New features**
+      |br|
+
+      - A conductance-based version of AdEx (``'cadex'``).
+      - GABA\ :sub:`A` and GABA\ :sub:`B` synapses. GABA\ :sub:`B` synapses
+        rise slowly and decay with a fast and a slow component.
+      - Dendritic spikes work with any time step, and you can even change
+        ``dt`` between runs.
+
+      |br|
+
+    * **Improvements and bug fixes**
+      |br|
+
+      - Fixed a bug that made the fall phase of dendritic spikes last one time
+        step too long and start one time step too early.
+      - The refractory period of a dendritic spike starts at its onset, and a
+        dendritic spike can no longer restart while it is still active (it was
+        possible in some edge cases).
+      - Parameters set with ``add_params`` are no longer overwritten by default
+        values. Values given to ``NeuronModel`` replace those of the
+        compartments only when you actually set them.
+      - ``config_dspikes`` changes only the parameters you pass to it.
+      - Common mistakes, such as a misspelled model name, give a clear error
+        message instead of an unexpected result.
+      - Noise can no longer be combined with the ``'rk4'`` method, which would
+        shrink it (see :doc:`known_issues`).
+      - The second reset also works in Brian's C++ standalone mode. It now
+        checks that the refractory period is at least as long as the spike
+        width.
+
+      |br|
+
+    * **Documentation improvements**
+      |br|
+
+      - A rewritten :doc:`math library <api/models>` that covers every model and
+        mechanism, with the names used in the code.
+      - Updated tutorials, and new examples for GABA\ :sub:`A` and
+        GABA\ :sub:`B` synapses and for conductance-based adaptation.
+      - The examples are built automatically, so their figures always match the
+        current code.
+      - A new :doc:`known_issues` page and a :doc:`migration` guide.
+
+      |br|
+
+    * **Other**
+      |br|
+
+      - More than 200 automated tests check Dendrify against analytic results,
+        an independent implementation of dendritic spikes, and stored reference
+        results.
+      - The tests run automatically against the latest Brian 2 release, and a
+        new version is published on PyPI only if they pass.
+      - Dendrify is now packaged with ``pyproject.toml``.
+
+      |br|
+
+    * **Contributions**
+      |br|
+
+      - Spyros Chavlis contributed the CAdEx model and ``replace_equations``
+        for point neurons.
+
+      |br|
+
+
 Version 2.2.0
 -------------
     * **New Feature: dSpike Playground**

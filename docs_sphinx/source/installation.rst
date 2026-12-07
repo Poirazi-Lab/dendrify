@@ -7,7 +7,8 @@ The easiest way to install it is through ``pip``, using the command::
   pip install dendrify
 
 This command will automatically install the latest version of Brian 2 and other
-optional dependencies (recommended for most users). If you prefer to install
+optional dependencies (recommended for most users). Dendrify is tested with the
+latest release of Brian 2, which requires Python 3.13 or newer. If you prefer to install
 Dendrify without any of its dependencies, you can use the command::
 
   pip install dendrify --no-deps
@@ -47,3 +48,32 @@ system of the latter to generate simulation code in C++/CUDA, which is then
 executed on NVIDIA GPUs.
 
 * :doc:`Brian2CUDA installation guidelines <brian2cuda:introduction/install>`
+
+
+For developers
+--------------
+To work on Dendrify, install it from its repository in editable mode, together
+with the tools for testing::
+
+  git clone https://github.com/Poirazi-Lab/dendrify.git
+  cd dendrify
+  pip install -e ".[test]"
+
+Then run the tests with ``pytest``::
+
+  pytest -m "not slow"   # unit, physics and regression tests
+  pytest -m slow         # all examples and the Cython and C++ standalone backends
+
+The tests compare simulations with analytic results, with an independent
+implementation of the dSpike mechanism and with stored reference results of
+models like those of the examples, so changes in their output are detected.
+
+To build this documentation, install the documentation tools and the
+`pandoc <https://pandoc.org/installing.html>`_ program, then run ``make html``.
+The build also runs every example and creates its page and figure. After a
+change in the package, ``make notebooks`` re-runs the tutorials::
+
+  pip install -e ".[docs]"
+  cd docs_sphinx
+  make html
+  make notebooks
