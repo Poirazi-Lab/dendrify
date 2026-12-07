@@ -21,10 +21,11 @@ import pprint as pp
 from typing import Optional, Union
 
 import numpy as np
-from brian2.units import Quantity, ms, pA, second, siemens, volt
+from brian2.units import Quantity, amp, ms, pA, second, siemens, volt
 
 from .ephysproperties import EphysProperties
-from .equations import MEMBRANE_MODELS, SYNAPTIC_CHANNELS, library, model_defaults
+from .equations import (MEMBRANE_MODELS, SYNAPTIC_CHANNELS, library,
+                        library_point, model_defaults)
 from .utils import (DimensionlessCompartmentError, DuplicateEquationsError,
                     check_units, get_logger, inject_current, same_value)
 
@@ -61,6 +62,74 @@ def synapse_template_key(channel, g, t_rise, t_decay, scale_g):
         logger.warning(
             "scale_g=True has no effect: it needs g, t_rise and t_decay.")
     return f"{channel}_rd" if t_rise is not None else channel
+
+
+
+_DUPLICATE_HINT = (
+    "\nYou might also see this error if you are using Jupyter/iPython, which "
+    "keeps variables in memory: restart the kernel and run your code again. "
+    "If the problem persists, please report it at "
+    "https://github.com/Poirazi-Lab/dendrify/issues."
+)
+
+
+def add_synapse(holder, owner: str, channel: str, tag: str, g, t_rise,
+                t_decay, scale_g: bool):
+    """Add synaptic equations and parameters to a compartment (``owner`` is
+    its name) or to a point-neuron model (``owner`` is ''). Shared by
+    :meth:`Compartment.synapse` and :meth:`.PointNeuronModel.synapse`."""
+    sfx = f'_{owner}' if owner else ''
+    synapse_id = f"{channel}_{tag}{sfx}"
+    holder._synapses = holder._synapses or []
+    if synapse_id in holder._synapses:
+        where = f"'{owner}'" if owner else "the model"
+        raise DuplicateEquationsError(
+            f"The equations of '{channel}_{tag}' have already been added to "
+            f"{where}. Please use a different combination of [channel, tag] "
+            "when calling synapse() multiple times." + _DUPLICATE_HINT)
+
+    key = synapse_template_key(channel, g, t_rise, t_decay, scale_g)
+    if owner:
+        current_eqs = library[key].format(owner, tag)
+    else:
+        current_eqs = library_point[key].format(tag)
+    current_name = f'I_{channel}_{tag}{sfx}'
+    holder._equations = inject_current(holder._equations, owner, current_name)
+    holder._equations += '\n' + current_eqs
+
+    params = holder._params = holder._params or {}
+    params[f"w_{channel}_{tag}{sfx}"] = 1.0
+    if g is not None:
+        params[f'g_{channel}_{tag}{sfx}'] = g
+    if t_rise is not None:
+        params[f't_{channel}_rise_{tag}{sfx}'] = t_rise
+    if t_decay is not None:
+        params[f't_{channel}_decay_{tag}{sfx}'] = t_decay
+    if scale_g and key.endswith('_rd') and g is not None:
+        params[f'g_{channel}_{tag}{sfx}'] *= Compartment.g_norm_factor(t_rise, t_decay)
+    holder._synapses.append(synapse_id)
+
+
+def add_noise(holder, owner: str, tau, sigma, mean):
+    """Add an Ornstein-Uhlenbeck noise current to a compartment (``owner`` is
+    its name) or to a point-neuron model (``owner`` is '')."""
+    check_units(tau, second, 'tau')
+    check_units(sigma, amp, 'sigma')
+    check_units(mean, amp, 'mean')
+    sfx = f'_{owner}' if owner else ''
+    noise_current = f'I_noise{sfx}'
+    if noise_current in holder.equations:
+        where = f"'{owner}'" if owner else "the model"
+        raise DuplicateEquationsError(
+            f"The equations of '{noise_current}' have already been added to "
+            f"{where}." + _DUPLICATE_HINT)
+    noise_eqs = library['noise'].format(owner) if owner else library_point['noise']
+    holder._equations = inject_current(holder._equations, owner, noise_current)
+    holder._equations += '\n' + noise_eqs
+    params = holder._params = holder._params or {}
+    params[f'tau_noise{sfx}'] = tau
+    params[f'sigma_noise{sfx}'] = sigma
+    params[f'mean_noise{sfx}'] = mean
 
 
 class Compartment:
@@ -327,52 +396,7 @@ class Compartment:
         >>> comp.synapse('NMDA', tag='X' g=1*nS, t_rise=5*ms, t_decay=50*ms)
         """
 
-        synapse_id = "_".join([channel, tag, self.name])
-
-        if self._synapses:
-            # Check if this synapse already exists
-            if synapse_id in self._synapses:
-                raise DuplicateEquationsError(
-                    f"The equations of '{channel}_{tag}' have already been "
-                    f"added to '{self.name}'. \nPlease use a different "
-                    f"combination of [channel, tag] when calling the synapse() "
-                    "method \nmultiple times on a single compartment. You might"
-                    " also see this error if you are using \nJupyter/iPython "
-                    "which store variable values in memory. Try cleaning all "
-                    "variables or \nrestart the kernel before running your "
-                    "code. If this problem persists, please report it \n"
-                    "by creating a new issue here: "
-                    "https://github.com/Poirazi-Lab/dendrify/issues."
-                )
-        else:
-            self._synapses = []
-
-        key = synapse_template_key(channel, g, t_rise, t_decay, scale_g)
-        current_name = f'I_{channel}_{tag}_{self.name}'
-        current_eqs = library[key].format(self.name, tag)
-
-        self._equations = inject_current(self._equations, self.name,
-                                         current_name)
-        self._equations += '\n'+current_eqs
-
-        if not self._params:
-            self._params = {}
-
-        weight = f"w_{channel}_{tag}_{self.name}"
-        self._params[weight] = 1.0
-
-        # If user provides values, add them to _params
-        if g is not None:
-            self._params[f'g_{channel}_{tag}_{self.name}'] = g
-        if t_rise is not None:
-            self._params[f't_{channel}_rise_{tag}_{self.name}'] = t_rise
-        if t_decay is not None:
-            self._params[f't_{channel}_decay_{tag}_{self.name}'] = t_decay
-        if scale_g and key.endswith('_rd') and g is not None:
-            norm_factor = Compartment.g_norm_factor(t_rise, t_decay)
-            self._params[f'g_{channel}_{tag}_{self.name}'] *= norm_factor
-
-        self._synapses.append(synapse_id)
+        add_synapse(self, self.name, channel, tag, g, t_rise, t_decay, scale_g)
 
     def noise(self, tau: Quantity = 20*ms, sigma: Quantity = 1*pA,
               mean: Quantity = 0*pA):
@@ -399,31 +423,8 @@ class Compartment:
         mean : :class:`~brian2.units.fundamentalunits.Quantity`, optional
             Mean of the Gaussian noise, by default ``0*pA``
         """
-        noise_current = f'I_noise_{self.name}'
+        add_noise(self, self.name, tau, sigma, mean)
 
-        if noise_current in self.equations:
-            raise DuplicateEquationsError(
-                f"The equations of '{noise_current}' have already been "
-                f"added to '{self.name}'. \nYou might be seeing this error if "
-                "you are using Jupyter/iPython "
-                "which store variable values \nin memory. Try cleaning all "
-                "variables or restart the kernel before running your "
-                "code. If this \nproblem persists, please report it "
-                "by creating a new issue here:\n"
-                "https://github.com/Poirazi-Lab/dendrify/issues."
-            )
-        noise_eqs = library['noise'].format(self.name)
-        self._equations = inject_current(self._equations, self.name,
-                                         noise_current)
-        self._equations += '\n'+noise_eqs
-
-        # Add _params:
-        if not self._params:
-            self._params = {}
-        self._params[f'tau_noise_{self.name}'] = tau
-        self._params[f'sigma_noise_{self.name}'] = sigma
-        self._params[f'mean_noise_{self.name}'] = mean
-    
     def add_equations(self, eqs: str):
         """
         Adds custom equations to a compartment.

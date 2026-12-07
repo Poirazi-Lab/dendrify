@@ -20,11 +20,12 @@ from typing import List, Optional, Tuple, Union
 from brian2 import NeuronGroup
 from brian2.units import Quantity, ms, pA, second, volt
 
-from .compartment import Compartment, Dendrite, Soma, synapse_template_key
+from .compartment import (Compartment, Dendrite, Soma, add_noise,
+                          add_synapse)
 from .ephysproperties import EphysProperties
 from .equations import MEMBRANE_MODELS, library_point, model_defaults
-from .utils import (DimensionlessCompartmentError, DuplicateEquationsError,
-                    check_units, get_logger, inject_current, same_value)
+from .utils import (DimensionlessCompartmentError, check_units, get_logger,
+                    same_value)
 
 logger = get_logger(__name__)
 
@@ -878,51 +879,7 @@ class PointNeuronModel:
         >>> neuron.synapse('NMDA', tag='X' g=1*nS, t_rise=5*ms, t_decay=50*ms)
         """
 
-        synapse_id = "_".join([channel, tag])
-
-        if self._synapses:
-            # Check if this synapse already exists
-            if synapse_id in self._synapses:
-                raise DuplicateEquationsError(
-                    f"The equations of '{channel}_{tag}' have already been "
-                    f"added. \nPlease use a different "
-                    f"combination of [channel, tag] when calling the synapse() "
-                    "method \nmultiple times on a single compartment. You might"
-                    " also see this error if you are using \nJupyter/iPython "
-                    "which store variable values in memory. Try cleaning all "
-                    "variables or \nrestart the kernel before running your "
-                    "code. If this problem persists, please report it \n"
-                    "by creating a new issue here: "
-                    "https://github.com/Poirazi-Lab/dendrify/issues."
-                )
-        else:
-            self._synapses = []
-
-        key = synapse_template_key(channel, g, t_rise, t_decay, scale_g)
-        current_name = f'I_{channel}_{tag}'
-        current_eqs = library_point[key].format(tag)
-
-        self._equations = inject_current(self._equations, '', current_name)
-        self._equations += '\n'+current_eqs
-
-        if not self._params:
-            self._params = {}
-
-        weight = f"w_{channel}_{tag}"
-        self._params[weight] = 1.0
-
-        # If user provides values, add them to _params
-        if g is not None:
-            self._params[f'g_{channel}_{tag}'] = g
-        if t_rise is not None:
-            self._params[f't_{channel}_rise_{tag}'] = t_rise
-        if t_decay is not None:
-            self._params[f't_{channel}_decay_{tag}'] = t_decay
-        if scale_g and key.endswith('_rd') and g is not None:
-            norm_factor = Compartment.g_norm_factor(t_rise, t_decay)
-            self._params[f'g_{channel}_{tag}'] *= norm_factor
-
-        self._synapses.append(synapse_id)
+        add_synapse(self, '', channel, tag, g, t_rise, t_decay, scale_g)
 
     def noise(self, tau: Quantity = 20*ms, sigma: Quantity = 1*pA,
               mean: Quantity = 0*pA):
@@ -939,29 +896,7 @@ class PointNeuronModel:
         mean : :class:`~brian2.units.fundamentalunits.Quantity`, optional
             Mean of the Gaussian noise, by default ``0*pA``
         """
-        noise_current = 'I_noise'
-
-        if noise_current in self.equations:
-            raise DuplicateEquationsError(
-                f"The equations of '{noise_current}' have already been "
-                f"added to the model. \nYou might be seeing this error if "
-                "you are using Jupyter/iPython "
-                "which store variable values \nin memory. Try cleaning all "
-                "variables or restart the kernel before running your "
-                "code. If this \nproblem persists, please report it "
-                "by creating a new issue here:\n"
-                "https://github.com/Poirazi-Lab/dendrify/issues."
-            )
-        noise_eqs = library_point['noise']
-        self._equations = inject_current(self._equations, '', noise_current)
-        self._equations = f"{self._equations}\n{noise_eqs}"
-
-        # Add _params:
-        if not self._params:
-            self._params = {}
-        self._params['tau_noise'] = tau
-        self._params['sigma_noise'] = sigma
-        self._params['mean_noise'] = mean
+        add_noise(self, '', tau, sigma, mean)
 
     def make_neurongroup(self, N: int, **kwargs) -> NeuronGroup:
         """
