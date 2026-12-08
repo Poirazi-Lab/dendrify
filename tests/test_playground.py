@@ -116,3 +116,40 @@ def test_reversal_buttons_switch_between_na_and_ca(playground):
     playground._reset(None)
     assert playground._reversal_rise() == 70*mV
     np.testing.assert_array_equal(playground.V, v_na)
+
+
+def test_reversal_buttons_fall_back_to_stacked_layout(monkeypatch):
+    # matplotlib < 3.11 has no layout argument: the buttons are stacked.
+    import dendrify.playground as pg_module
+    original = pg_module.RadioButtons
+
+    def old_radio_buttons(*args, **kwargs):
+        if 'layout' in kwargs:
+            raise TypeError("unexpected keyword argument 'layout'")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(pg_module, 'RadioButtons', old_radio_buttons)
+    pg = Playground()
+    pg.run()
+    try:
+        assert pg.reversal_buttons.ax.get_position().height > 0.05
+        pg.reversal_buttons.set_active(1)
+        assert pg._reversal_rise() == 136*mV
+    finally:
+        plt.close('all')
+
+
+def test_reversal_buttons_fill_the_row_and_react_to_clicks(playground):
+    from matplotlib.backend_bases import MouseEvent
+    buttons = playground.reversal_buttons
+    ax, canvas = buttons.ax, playground.fig.canvas
+    renderer = canvas.get_renderer()
+    circles = ax.collections[0]
+    margin = circles.get_offsets()[0, 0]
+    right = buttons.labels[-1].get_window_extent(renderer).x1
+    assert right == pytest.approx(ax.bbox.x0 + (1 - margin) * ax.bbox.width, abs=1)
+    # A click on the moved Ca circle selects Ca.
+    x, y = circles.get_offset_transform().transform(circles.get_offsets()[1])
+    canvas.callbacks.process('button_press_event',
+                             MouseEvent('button_press_event', canvas, x, y, button=1))
+    assert playground._reversal_rise() == 136*mV

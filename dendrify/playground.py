@@ -82,6 +82,28 @@ def simulate_dspike_compartment(C, gL, EL, current, threshold, g_rise, g_fall,
     return t, v, g_pos, g_neg
 
 
+def _spread_row(buttons):
+    """Spread one-line radio buttons over the width of their Axes: the first
+    stays at the left margin, the last ends at the same margin from the right.
+    Clicks are matched to the current positions of the circles and labels."""
+    ax = buttons.ax
+    renderer = ax.figure.canvas.get_renderer()
+    circles = ax.collections[0]
+    xs = circles.get_offsets()[:, 0]
+    margin = xs[0]
+    widths = [label.get_position()[0] - x
+              + label.get_window_extent(renderer).width / ax.bbox.width
+              for x, label in zip(xs, buttons.labels)]
+    gap = (1 - 2 * margin - sum(widths)) / max(len(widths) - 1, 1)
+    offsets = circles.get_offsets()
+    x = margin
+    for i, (label, width) in enumerate(zip(buttons.labels, widths)):
+        label.set_x(label.get_position()[0] - xs[i] + x)
+        offsets[i, 0] = x
+        x += width + gap
+    circles.set_offsets(offsets)
+
+
 class Playground:
     """
     A class that creates a graphical user interface for interactively visualizing,
@@ -280,12 +302,20 @@ class Playground:
         return sliders
 
     def _create_reversal_buttons(self, fig):
-        # In the row after the sliders, labelled like them.
-        bottom = 0.92 - len(self.sliders) * 0.045 - 0.04
-        ax = fig.add_axes([0.78, bottom, 0.15, 0.07])
-        labels = [f'{ion} ({value / mV:g} mV)' for ion, value in self.REVERSAL_RISE.items()]
-        buttons = RadioButtons(ax, labels, active=0, activecolor='C0')
-        ax.text(-0.02, 0.5, 'reversal_rise  ', transform=ax.transAxes,
+        # The row after the sliders, labelled like them: the buttons side by
+        # side with matplotlib >= 3.11, stacked with older versions.
+        row = 0.92 - len(self.sliders) * 0.045
+        ax = fig.add_axes([0.78, row, 0.15, 0.025])
+        ax.set_facecolor('none')
+        labels = [f'{ion} ({value / mV:g})' for ion, value in self.REVERSAL_RISE.items()]
+        try:
+            buttons = RadioButtons(ax, labels, active=0, activecolor='C0',
+                                   layout='horizontal')
+            _spread_row(buttons)
+        except TypeError:  # matplotlib < 3.11 has no layout argument
+            ax.set_position([0.78, row - 0.04, 0.15, 0.07])
+            buttons = RadioButtons(ax, labels, active=0, activecolor='C0')
+        ax.text(-0.02, 0.5, 'reversal_rise (mV)  ', transform=ax.transAxes,
                 ha='right', va='center')
         return buttons
 
