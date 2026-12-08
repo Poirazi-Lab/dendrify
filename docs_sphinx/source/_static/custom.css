@@ -1,0 +1,91 @@
+/* Top bar, search box, light/dark switch, rounded notes and footer: copied from the ChronoProp website (Shibuya 2026.7.12).
+   Notebook cells are styled in custom-nbsphinx.css. */
+
+/* Header at narrow laptop widths: a shorter search box so the five links fit beside it. */
+@media (min-width: 768px) and (max-width: 1000px) {
+  .sy-head .searchbox { width: 6.5rem; min-width: 0; }
+  .sy-head .searchbox input { width: 100%; min-width: 0; }
+  .sy-head .searchbox kbd { display: none; }
+}
+@media (min-width: 768px) and (max-width: 860px) { .sy-head .searchbox { width: 4.5rem; } }
+
+/* Top bar: muted links; the current and the hovered one darker. The current one sits under a
+   clear glass lens (on wide screens the lens slides between links, nav-pill.js). */
+.sy-head-links .link > a, .sy-head-links .link.current > a { padding: .3rem .5rem; border-radius: 999px;
+  color: var(--gray-11); background-color: transparent; transition: color .2s; }
+.sy-head-links .link:hover > a, .sy-head-links .link.current > a, .sy-head-links .link.current:hover > a {
+  color: var(--sy-c-bold); background-color: transparent; }
+:root { --glass-tint: rgba(255, 255, 255, .55); --glass-rim: rgba(0, 0, 0, .07); --glass-edge: rgba(255, 255, 255, .95);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 3px 10px -4px rgba(0, 0, 0, .14); }
+html.dark { --glass-tint: rgba(255, 255, 255, .07); --glass-rim: rgba(255, 255, 255, .12); --glass-edge: rgba(255, 255, 255, .16);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 3px 10px -4px rgba(0, 0, 0, .6); }
+.nav-pill, .sy-head-links .link.current > a {
+  background-color: var(--glass-tint);
+  -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5);
+  box-shadow: inset 0 0 0 .5px var(--glass-rim), inset 0 1px 0 var(--glass-edge), var(--glass-shadow); }
+.nav-pill { display: none; }
+@media (min-width: 768px) {
+  .sy-head-links.has-pill { position: relative; }
+  .sy-head-links.has-pill .link > a, .sy-head-links.has-pill .link.current > a {
+    background-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; position: relative; z-index: 1; }
+  .nav-pill { display: block; position: absolute; z-index: 0; border-radius: 999px; opacity: 0; pointer-events: none; }
+  .nav-pill.on { opacity: 1; }
+  .nav-pill.ready { transition: left .18s cubic-bezier(.2, .8, .2, 1), right .18s cubic-bezier(.2, .8, .2, 1), opacity .15s; }
+  .nav-pill.ready.to-right { transition-delay: .03s, 0s, 0s; }
+  .nav-pill.ready.to-left { transition-delay: 0s, .03s, 0s; }
+  /* The current link is magnified under the lens. */
+  .sy-head-links.has-pill .link > a { transition: color .15s, transform .18s cubic-bezier(.2, .8, .2, 1); }
+  .sy-head-links.has-pill .link.current > a { transform: scale(1.08); }
+  .sy-head-links.has-pill .link { margin: 0 .2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .sy-head-links.has-pill .link > a { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .nav-pill.ready { transition: none; } }
+
+/* Top bar: a glass switch between light and dark (theme-toggle.js); the knob carries a sun or a moon.
+   Before the first click it follows the system setting. */
+:root { --switch-track: rgba(0, 0, 0, .06); --switch-knob: rgba(255, 255, 255, .9); }
+html.dark { --switch-track: rgba(255, 255, 255, .07); --switch-knob: rgba(255, 255, 255, .16); }
+.sy-head-actions .theme-toggle { position: relative; display: block; margin-left: 1rem; width: 2.75rem; height: 1.5rem; padding: 0; border: 0; border-radius: 999px;
+  cursor: pointer; background-color: var(--switch-track);
+  box-shadow: inset 0 0 0 .5px var(--glass-rim), inset 0 1px 2px rgba(0, 0, 0, .08); }
+.theme-toggle-knob { position: absolute; top: .125rem; left: .125rem; width: 1.25rem; height: 1.25rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: var(--sy-c-text); background-color: var(--switch-knob);
+  -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5);
+  box-shadow: inset 0 0 0 .5px var(--glass-rim), inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+html.dark .theme-toggle-knob { transform: translateX(1.25rem); }
+.theme-toggle-icon { --icon-url: var(--lucide-sun-url); width: .8rem; height: .8rem; }
+html.dark .theme-toggle-icon { --icon-url: var(--lucide-moon-url); }
+.theme-toggle:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .theme-toggle-knob { transition: none; } }
+
+/* Page changes: room for a scrollbar on every page, so the text never shifts sideways between a long page
+   and a short one. */
+html { scrollbar-gutter: stable; }
+
+/* Page changes: a short cross-fade with the header held still (browsers without support swap pages as before). */
+@view-transition { navigation: auto; }
+.sy-head { view-transition-name: site-head; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Notes: rounded, no side stripe, the icon inside the title band. */
+.yue .admonition { border-left: 0; border-radius: 18px; overflow: hidden; }
+.yue .admonition p.admonition-title { margin: -.825rem -1rem .825rem; padding: 6px 1rem 6px 2.6rem; }
+.yue .admonition:before { left: 1rem; top: 8px; z-index: 1; }
+.yue .admonition:after { left: calc(1rem + 4px); top: 12px; z-index: 2; }
+
+/* Home page (the only page with badges, in Shibuya's landing layout): the title and the badges centred,
+   and a smaller title on phones. */
+.yue:has(.badges) > section:first-of-type > h1 { text-align: center; }
+.yue .badges { text-align: center; }
+@media (max-width: 480px) { html .yue:has(.badges) > section:first-of-type > h1 { font-size: 2.8rem; } }
+
+/* Footer: the copyright and the lab on the left, the credits centred, GitHub on the right (stacked on phones). */
+.sy-foot-copyright p { margin: 0; }
+.sy-foot-made { margin-top: .6rem; }
+@media (min-width: 768px) {
+  .sy-foot-reserved { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 2rem; }
+  .sy-foot-made { margin-top: 0; text-align: center; }
+  .sy-foot-socials { justify-self: end; }
+}

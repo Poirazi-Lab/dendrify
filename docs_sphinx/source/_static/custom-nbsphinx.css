@@ -24,6 +24,13 @@ div.nboutput.container div.highlight {
     box-sizing: border-box;
 }
 
+/* Input cells: no square frame around the rounded code block, so they look
+   like the code blocks of the other pages */
+.yue div.nbinput.container div.input_area {
+    border: 0;
+    background: transparent;
+}
+
 /* Code cells styling */
 div.highlight pre,
 div.codecell pre {

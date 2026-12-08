@@ -1,16 +1,20 @@
-Introduction
-============
+:layout: landing
 
-.. image:: https://img.shields.io/pypi/v/Dendrify.svg
-        :target: https://pypi.python.org/pypi/Dendrify
+Dendrify
+========
 
-.. image:: https://readthedocs.org/projects/dendrify/badge/?version=latest
-  :target: https://dendrify.readthedocs.io/en/stable/?badge=stable
-  :alt: Documentation Status
+.. container:: badges
 
-.. image:: https://img.shields.io/badge/Contributor%20Covenant-v1.4%20adopted-ff69b4.svg
-        :target: CODE_OF_CONDUCT.md
-        :alt: Contributor Covenant
+   .. image:: https://img.shields.io/pypi/v/Dendrify.svg
+           :target: https://pypi.python.org/pypi/Dendrify
+
+   .. image:: https://readthedocs.org/projects/dendrify/badge/?version=latest
+     :target: https://dendrify.readthedocs.io/en/stable/?badge=stable
+     :alt: Documentation Status
+
+   .. image:: https://img.shields.io/badge/Contributor%20Covenant-v1.4%20adopted-ff69b4.svg
+           :target: code_of_conduct.html
+           :alt: Contributor Covenant
 
 Neuronal dendrites play a crucial role in shaping how individual neurons process
 synaptic information, yet their contributions to network-level functions remain
@@ -30,12 +34,12 @@ making it possible to study the impact of dendrites on network-level functions.
 .. image:: _static/intro.png
    :width: 75 %
    :align: center
-   :class: only-light
+   :class: light-only
 
 .. image:: _static/intro_dark.png
    :width: 75 %
    :align: center
-   :class: only-dark
+   :class: dark-only
 
 
 .. admonition:: Citation
@@ -47,21 +51,18 @@ making it possible to study the impact of dendrites on network-level functions.
    M Pagkalos, S Chavlis, P Poirazi |br|
    DOI: https://doi.org/10.1038/s41467-022-35747-8 |br|
 
-|
-
-**CONTENTS:**
-
 .. toctree::
+   :hidden:
    :maxdepth: 1
    :caption: Getting started
    
-   self
    installation
    changelog
    migration
 
 
 .. toctree::
+   :hidden:
    :maxdepth: 1
    :caption: Tutorials
    
@@ -71,6 +72,7 @@ making it possible to study the impact of dendrites on network-level functions.
 
 
 .. toctree::
+   :hidden:
    :maxdepth: 1
    :caption: Examples
    
@@ -83,8 +85,9 @@ making it possible to study the impact of dendrites on network-level functions.
 
 
 .. toctree::
+   :hidden:
    :maxdepth: 2
-   :caption: Reference documentation
+   :caption: Reference
 
    api/classes
    api/functions
@@ -93,8 +96,9 @@ making it possible to study the impact of dendrites on network-level functions.
 
 
 .. toctree::
+   :hidden:
    :maxdepth: 1
-   :caption: Useful information
+   :caption: Resources
 
    support
    known_issues

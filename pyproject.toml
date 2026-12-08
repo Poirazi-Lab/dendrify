@@ -25,7 +25,7 @@ classifiers = [
 test = ["pytest", "pytest-cov", "scipy"]
 # building the documentation (it also runs the examples, hence scipy);
 # nbsphinx also needs the pandoc program
-docs = ["sphinx>=7", "furo", "nbsphinx", "autodocsumm", "sphinx-copybutton",
+docs = ["sphinx>=7", "shibuya==2026.7.12", "nbsphinx", "autodocsumm", "sphinx-copybutton",
         "ipython", "scipy"]
 
 [project.urls]
