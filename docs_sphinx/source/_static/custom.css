@@ -75,11 +75,31 @@ html { scrollbar-gutter: stable; }
 .yue .admonition:before { left: 1rem; top: 8px; z-index: 1; }
 .yue .admonition:after { left: calc(1rem + 4px); top: 12px; z-index: 2; }
 
-/* Home page (the only page with badges, in Shibuya's landing layout): the title and the badges centred,
-   and a smaller title on phones. */
-.yue:has(.badges) > section:first-of-type > h1 { text-align: center; }
-.yue .badges { text-align: center; }
-@media (max-width: 480px) { html .yue:has(.badges) > section:first-of-type > h1 { font-size: 2.8rem; } }
+/* Home page (in Shibuya's landing layout): the lead line under the logo and the two outlined buttons
+   (they fill on hover), centred. */
+.yue:has(.logo-anim) p.lead { font-size: 1.35rem; line-height: 1.45; max-width: none; margin: 0 auto; text-align: center; }
+.yue .container.buttons { margin: 2rem 0 2.5rem; }
+.yue .container.buttons > p { justify-content: center; }
+.yue .container.buttons a, .yue .container.buttons a:first-child { color: var(--sy-c-bold); background-color: transparent; border-color: var(--sy-c-border); }
+.yue .container.buttons a:hover { color: var(--accent-contrast); background-color: var(--accent-9); border-color: var(--accent-9); }
+.yue .container.buttons svg { display: inline-block; vertical-align: -0.2em; fill: currentColor; }
+
+/* Home page logo: the letters and branches of the logo, with its three morse lines (DENDRIFY, SODIUM,
+   CALCIUM) flowing from the first d into the second, each line as one piece (_hero_logo.html, traced from
+   the logo). It replaces the title text, which stays for screen readers and search. Still for reduced motion. */
+.yue:has(.logo-anim) > section:first-of-type > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; }
+/* 558 px is the width the logo is hinted for (docs_sphinx/make_hero_logo.py): its stems and baseline then sit on whole pixels,
+   sharp on 1x external monitors too (browsers place an inline SVG on whole pixels). */
+.logo-anim { position: relative; width: 558px; max-width: 100%; margin: 0 auto 1.5rem; }
+.logo-anim svg { display: block; width: 100%; height: auto; }
+/* The moving code is its own SVG under the letters: an animated layer is redrawn with smoothing, which would
+   blur the letters on 1x screens. */
+.logo-anim .logo-code-layer { position: absolute; inset: 0; }
+.logo-letters { fill: var(--sy-c-bold); fill-rule: evenodd; }
+.logo-code { fill: var(--sy-c-text); opacity: .42; }
+.logo-line { animation-timing-function: linear; animation-iteration-count: infinite; }
+@media (prefers-reduced-motion: reduce) { .logo-line { animation: none !important; } }
 
 /* Footer: the copyright and the lab on the left, the credits centred, GitHub on the right (stacked on phones). */
 .sy-foot-copyright p { margin: 0; }

@@ -64,17 +64,18 @@ copybutton_prompt_is_regexp = True
 copybutton_only_copy_prompt_lines = True
 html_scaled_image_link = False
 html_title = f"{project} {release}"
+# The name in the top bar and the breadcrumbs: "Dendrify 3" (the major version), as plain text.
+html_context = {'project': f"{project} {release.split('.')[0]}"}
 html_theme = 'shibuya'
 templates_path = ['_templates']
 html_static_path = ['_static']
+html_favicon = '_static/favicon.svg'   # the branched d of the logo, in the indigo accent
 html_css_files = ['custom-nbsphinx.css', 'custom.css']
 html_js_files = ['nav-pill.js', 'theme-toggle.js']
 # The top-bar links are the sections of the sidebar (the toctree captions in
 # index.rst), each opening the first page of its section.
 html_theme_options = {
     'accent_color': 'indigo',
-    'light_logo': '_static/dendrify_logo_light.png',
-    'dark_logo': '_static/dendrify_logo_dark.png',
     'github_url': 'https://github.com/Poirazi-Lab/dendrify',
     'nav_links': [
         {'title': 'Getting started', 'url': 'installation'},
