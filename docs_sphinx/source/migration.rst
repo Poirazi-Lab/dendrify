@@ -1,5 +1,5 @@
-Migrating from Dendrify 2 to 3
-==============================
+Migrate from Dendrify 2
+=======================
 
 Most scripts written for Dendrify 2 run unchanged in Dendrify 3. This page lists
 the cases that need a small change, and the cases in which the results differ.

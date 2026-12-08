@@ -42,7 +42,7 @@ html.dark { --glass-tint: rgba(255, 255, 255, .07); --glass-rim: rgba(255, 255, 
 @media (prefers-reduced-motion: reduce) { .nav-pill.ready { transition: none; } }
 
 /* Top bar: a glass switch between light and dark (theme-toggle.js); the knob carries a sun or a moon.
-   Before the first click it follows the system setting. */
+   Pages open in light mode (color_mode in conf.py) until a visitor picks dark. */
 :root { --switch-track: rgba(0, 0, 0, .06); --switch-knob: rgba(255, 255, 255, .9); }
 html.dark { --switch-track: rgba(255, 255, 255, .07); --switch-knob: rgba(255, 255, 255, .16); }
 .sy-head-actions .theme-toggle { position: relative; display: block; margin-left: 1rem; width: 2.75rem; height: 1.5rem; padding: 0; border: 0; border-radius: 999px;

@@ -5,7 +5,7 @@ Version 3.0.0
 -------------
 Dendrify 3.0 brings several improvements under the hood. Because of them, some
 older scripts may need small changes, and models with dendritic spikes may give
-slightly different results. See :doc:`migration` for the details.
+slightly different results. See the :doc:`migration guide <migration>` for the details.
 
     * **New features**
       |br|
@@ -49,7 +49,7 @@ slightly different results. See :doc:`migration` for the details.
         GABA\ :sub:`B` synapses and for conductance-based adaptation.
       - The examples are built automatically, so their figures always match the
         current code.
-      - A new :doc:`known_issues` page and a :doc:`migration` guide.
+      - A new :doc:`known_issues` page and a :doc:`migration guide <migration>`.
 
       |br|
 

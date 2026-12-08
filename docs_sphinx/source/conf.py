@@ -79,6 +79,7 @@ html_js_files = ['nav-pill.js', 'theme-toggle.js']
 # index.rst), each opening the first page of its section.
 html_theme_options = {
     'accent_color': 'indigo',
+    'color_mode': 'light',   # the default; a visitor's choice with the switch is kept
     # The bar above the top bar (_templates/partials/banner.html puts the link to the release notes
     # in place of {changelog}). Once closed, it stays closed until the next release.
     'announcement': ("Dendrify 3 is out! New features, many improvements, and a few changes that may "
