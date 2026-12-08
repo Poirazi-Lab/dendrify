@@ -11,7 +11,8 @@ and :ref:`examples <compartmental>`.
 The following example demonstrates how to launch the dSpike Playground,
 a simple graphical tool for visualizing and understanding dendritic spikes
 in Dendrify. The sliders set the dSpike parameters and the injected current,
-and the text boxes set the neuron and the stimulation protocol.
+and two buttons choose the reversal potential of the rise phase (Na or Ca). The
+text boxes set the neuron and the stimulation protocol.
 
 The Playground simulates a single dendritic compartment with exactly the dSpike
 rules of :meth:`.Dendrite.dspikes`, so a calibration found here behaves the same

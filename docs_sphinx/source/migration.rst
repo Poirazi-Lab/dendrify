@@ -121,3 +121,9 @@ Invalid coupling options
 A misspelled ``g`` in ``connect`` (e.g. ``'half_cylinder'``) now raises an
 error. Dendrify 2 accepted it and built a model without that coupling
 conductance.
+
+The Playground
+~~~~~~~~~~~~~~
+In the :doc:`examples/playground`, two buttons now choose the reversal potential
+of the rise phase (Na or Ca) instead of a slider. ``set_slider_params`` therefore
+no longer accepts ``'reversal_rise'``.

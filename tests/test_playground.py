@@ -106,3 +106,13 @@ def test_update_is_fast(playground):
         playground.sliders[2].set_val(value)
     per_update = (time.perf_counter() - start) / 3
     assert per_update < 0.1, f"{1e3*per_update:.0f} ms per slider update"
+
+
+def test_reversal_buttons_switch_between_na_and_ca(playground):
+    v_na = playground.V.copy()
+    playground.reversal_buttons.set_active(1)       # Ca (callback reruns)
+    assert playground._reversal_rise() == 136*mV
+    assert not np.array_equal(playground.V, v_na)
+    playground._reset(None)
+    assert playground._reversal_rise() == 70*mV
+    np.testing.assert_array_equal(playground.V, v_na)

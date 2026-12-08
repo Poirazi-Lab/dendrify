@@ -4,7 +4,7 @@ import numpy as np
 from brian2.core.functions import timestep
 from brian2.units import Quantity, ms, mV, mvolt, nS, pA, pF
 from matplotlib.pyplot import rc_context, show, subplots
-from matplotlib.widgets import Button, Slider, TextBox
+from matplotlib.widgets import Button, RadioButtons, Slider, TextBox
 
 PLOT_STYLE = {
     "axes.edgecolor": '0.97',
@@ -113,8 +113,14 @@ class Playground:
         'duration_rise': [0, 50, 2, 0.5, ms],
         'duration_fall': [0, 50, 3, 0.5, ms],
         'offset_fall': [0, 55, 1, 0.5, ms],
-        'refractory': [0, 100, 5, 0.5, ms],
-        'reversal_rise': [70, 136, 70, (70, 136), mV]
+        'refractory': [0, 100, 5, 0.5, ms]
+    }
+
+    # Reversal potential of the rise phase, chosen with radio buttons: the
+    # E_Na and E_Ca defaults of Dendrify. The first one is selected at start.
+    REVERSAL_RISE = {
+        'Na': 70 * mV,
+        'Ca': 136 * mV
     }
 
     def __init__(self):
@@ -142,6 +148,7 @@ class Playground:
 
         for slider in self.sliders:
             slider.on_changed(self._update_sliders)
+        self.reversal_buttons.on_clicked(self._update_sliders)
 
         for neuron_box in self.neuron_boxes:
             neuron_box.on_submit(self._update_neuron_params)
@@ -190,14 +197,12 @@ class Playground:
             - ``'duration_fall'``
             - ``'offset_fall'``
             - ``'refractory'``
-            - ``'reversal_rise'``
 
             The corresponding values must be in the format:
             ``[min value, max value, initial value, step, unit]``. The first
-            three elements are numbers. The step is a number, or a tuple of
-            allowed values (as for ``'reversal_rise'``, whose default step is
-            ``(70, 136)``: Na or Ca). The unit is a Brian
-            :class:`~brian2.units.fundamentalunits.Quantity`.
+            four elements are numbers. The unit is a Brian
+            :class:`~brian2.units.fundamentalunits.Quantity`. The reversal
+            potential of the rise phase is chosen with radio buttons (Na or Ca).
 
         Examples
         --------
@@ -217,11 +222,18 @@ class Playground:
         return {name: slider.val * spec[-1]  # spec = [min, max, init, step, unit]
                 for slider, (name, spec) in zip(self.sliders, self.slider_params.items())}
 
+    def _reversal_rise(self):
+        """The reversal potential selected with the radio buttons."""
+        labels = [label.get_text() for label in self.reversal_buttons.labels]
+        index = labels.index(self.reversal_buttons.value_selected)
+        return list(self.REVERSAL_RISE.values())[index]
+
     def _run_simulation(self):
         if self.timeit:
             start = time()
         self.t, self.V, self.g_pos, self.g_neg = simulate_dspike_compartment(
-            **self.model_params, **self._slider_values(), **self.simulation_params)
+            **self.model_params, **self._slider_values(),
+            reversal_rise=self._reversal_rise(), **self.simulation_params)
         if self.timeit:
             print(f"Simulation run in {time()-start:.4f} s")
 
@@ -240,6 +252,7 @@ class Playground:
         ax2.set_title('dSpike channels', fontsize=11, fontweight='bold', loc='left')
 
         self.sliders = self._create_sliders(fig)
+        self.reversal_buttons = self._create_reversal_buttons(fig)
         self.neuron_boxes = self._create_neuron_boxes(fig)
         self.sim_boxes = self._create_simulation_boxes(fig)
         self.reset_button = self._create_reset_button(fig)
@@ -265,6 +278,16 @@ class Playground:
             if i == 0:
                 ax.set_title('Parameters', fontsize=11, fontweight='bold', loc='left', x=-0.8, y=1.1)
         return sliders
+
+    def _create_reversal_buttons(self, fig):
+        # In the row after the sliders, labelled like them.
+        bottom = 0.92 - len(self.sliders) * 0.045 - 0.04
+        ax = fig.add_axes([0.78, bottom, 0.15, 0.07])
+        labels = [f'{ion} ({value / mV:g} mV)' for ion, value in self.REVERSAL_RISE.items()]
+        buttons = RadioButtons(ax, labels, active=0, activecolor='C0')
+        ax.text(-0.02, 0.5, 'reversal_rise  ', transform=ax.transAxes,
+                ha='right', va='center')
+        return buttons
 
     def _create_reset_button(self, fig):
         ax_reset = fig.add_axes([0.82, 0.07, 0.07, 0.035])
@@ -301,6 +324,7 @@ class Playground:
     def _reset(self, event):
         for slider in self.sliders:
             slider.reset()
+        self.reversal_buttons.set_active(0)
         for neuron_box in self.neuron_boxes:
             neuron_box.set_val(neuron_box.initial_text)
         for sim_box in self.sim_boxes:
