@@ -81,6 +81,12 @@ html { scrollbar-gutter: stable; }
 .globaltoc:has(> ul.current) > ul:not(.current),
 .globaltoc:has(> ul.current) > p.caption:not(:has(+ ul.current)) { display: none; }
 .globaltoc > p.caption:has(+ ul.current) { border-top: 0; padding-top: 0; margin-top: 0; }
+/* Tutorials: the three tutorials straight under the caption, without the Overview entry that holds them
+   (the Tutorials link in the top bar leads to the overview). */
+.globaltoc li.toctree-l1:has(> ul a[href*="Dendrify_"]) { margin: 0; }
+.globaltoc li.toctree-l1:has(> ul a[href*="Dendrify_"]) > :is(a, button) { display: none; }
+.globaltoc li.toctree-l1:has(> ul a[href*="Dendrify_"]) > ul { display: block; margin-left: 0; border-left: 0; font-size: inherit; }
+.globaltoc li.toctree-l1:has(> ul a[href*="Dendrify_"]) > ul > li { margin: .6rem 0; padding-left: 0; border-left: 0; }
 
 /* Notes: rounded, no side stripe, the icon inside the title band. */
 .yue .admonition { border-left: 0; border-radius: 18px; overflow: hidden; }

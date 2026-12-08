@@ -75,22 +75,21 @@ making it possible to study the impact of dendrites on network-level functions.
    :maxdepth: 1
    :caption: Examples
    
-   examples/playground
    examples/compartmental
    examples/point
    examples/synapses
    examples/validation
+   examples/playground
 
 
 
 .. toctree::
    :hidden:
    :maxdepth: 2
-   :caption: Reference
+   :caption: Documentation
 
    api/classes
    api/functions
-   api/models
    genindex
 
 
@@ -99,6 +98,7 @@ making it possible to study the impact of dendrites on network-level functions.
    :maxdepth: 1
    :caption: Resources
 
+   api/models
    support
    known_issues
    papers

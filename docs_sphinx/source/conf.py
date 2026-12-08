@@ -88,9 +88,9 @@ html_theme_options = {
     'nav_links': [
         {'title': 'Getting started', 'url': 'installation'},
         {'title': 'Tutorials', 'url': 'tutorials/index'},
-        {'title': 'Examples', 'url': 'examples/playground'},
-        {'title': 'Reference', 'url': 'api/classes'},
-        {'title': 'Resources', 'url': 'support'},
+        {'title': 'Examples', 'url': 'examples/compartmental'},
+        {'title': 'Documentation', 'url': 'api/classes'},
+        {'title': 'Resources', 'url': 'api/models'},
     ],
 }
 

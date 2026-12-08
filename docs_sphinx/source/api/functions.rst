@@ -1,5 +1,5 @@
-Functions
-=========
+Helper functions
+================
 
 .. autofunction:: dendrify.default_params
 
