@@ -67,9 +67,7 @@ making it possible to study the impact of dendrites on network-level functions.
    :maxdepth: 1
    :caption: Tutorials
    
-   tutorials/Dendrify_101
-   tutorials/Dendrify_simulations
-   tutorials/Dendrify_custom_models
+   Overview <tutorials/index>
 
 
 .. toctree::

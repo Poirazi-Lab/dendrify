@@ -59,6 +59,13 @@ html.dark .theme-toggle-icon { --icon-url: var(--lucide-moon-url); }
 .theme-toggle:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .theme-toggle-knob { transition: none; } }
 
+/* Announcement bar (conf.py, _templates/partials/banner.html): slim and quiet, a pale accent tint
+   with the text centred and the link in the accent colour. */
+.announcement { --sy-c-banner: var(--sy-c-text); --sy-c-banner-bg: var(--accent-a2);
+  border-bottom: 1px solid var(--accent-a4); padding: .5rem 2.5rem; font-size: .9rem; text-align: center; }
+.announcement .announcement-close { top: .45rem; }
+.announcement a, .announcement a:hover, .announcement strong { color: var(--accent-11); text-underline-offset: .2em; }
+
 /* Page changes: room for a scrollbar on every page, so the text never shifts sideways between a long page
    and a short one. */
 html { scrollbar-gutter: stable; }
@@ -68,6 +75,12 @@ html { scrollbar-gutter: stable; }
 .sy-head { view-transition-name: site-head; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Left sidebar: only the section of the current page; the top bar leads to the others. Pages in no
+   section (search) keep the full list. */
+.globaltoc:has(> ul.current) > ul:not(.current),
+.globaltoc:has(> ul.current) > p.caption:not(:has(+ ul.current)) { display: none; }
+.globaltoc > p.caption:has(+ ul.current) { border-top: 0; padding-top: 0; margin-top: 0; }
 
 /* Notes: rounded, no side stripe, the icon inside the title band. */
 .yue .admonition { border-left: 0; border-radius: 18px; overflow: hidden; }
@@ -100,6 +113,13 @@ html { scrollbar-gutter: stable; }
 .logo-code { fill: var(--sy-c-text); opacity: .42; }
 .logo-line { animation-timing-function: linear; animation-iteration-count: infinite; }
 @media (prefers-reduced-motion: reduce) { .logo-line { animation: none !important; } }
+
+/* Tutorials: cards with the number in grey before the title, "Tutorial N" above each tutorial's
+   title, and the Colab badge inline. */
+.yue .tut-num { display: inline-block; min-width: 2.2rem; text-indent: 0; color: var(--sy-c-light); }
+.yue .tutorials .sd-card-title { padding-left: 2.2rem; text-indent: -2.2rem; }
+.yue .tut-eyebrow, .yue .tut-eyebrow p { margin: 0 0 .3rem; font-size: .95rem; font-weight: 600; color: var(--sy-c-light); text-align: left; }
+.yue a:has(> img[alt="Open In Colab"]) > img { display: inline; vertical-align: middle; margin: 0; }
 
 /* Footer: the copyright and the lab on the left, the credits centred, GitHub on the right (stacked on phones). */
 .sy-foot-copyright p { margin: 0; }

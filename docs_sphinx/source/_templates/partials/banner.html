@@ -1,0 +1,24 @@
+{#- Shibuya's announcement bar (theme option 'announcement' in conf.py), with two changes: {changelog}
+    in the text becomes the link to the release notes from any page, and a closed bar stays closed
+    on every page until the next release. -#}
+{%- if theme_announcement -%}
+  <div class="announcement">
+    <div class="announcement-inner">
+      <p>{{ theme_announcement.replace('{changelog}', pathto('changelog')) }}</p>
+      <button class="announcement-close" aria-label="Close announcement">
+        <i class="i-lucide close"></i>
+      </button>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const bar = document.currentScript.previousElementSibling;
+      try {
+        if (localStorage._announcementClosed === '{{ release }}') { bar.remove(); return; }
+      } catch (e) {}
+      bar.querySelector('.announcement-close').addEventListener('click', () => {
+        try { localStorage._announcementClosed = '{{ release }}'; } catch (e) {}
+      });
+    })();
+  </script>
+{%- endif %}

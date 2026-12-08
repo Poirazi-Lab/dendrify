@@ -11,7 +11,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(HERE, '..', '..')))
 sys.path.insert(0, os.path.join(HERE, '_ext'))
 
+from docutils import nodes
 from sphinx import addnodes
+from sphinx.transforms.post_transforms import SphinxPostTransform
 
 from dendrify.version import __version__ as release
 
@@ -35,6 +37,7 @@ extensions = [
     'nbsphinx',
     'autodocsumm',
     'sphinx_copybutton',
+    'sphinx_design',       # the tutorial cards
     'dendrify_examples',   # builds the example pages (see _ext/)
 ]
 
@@ -76,10 +79,14 @@ html_js_files = ['nav-pill.js', 'theme-toggle.js']
 # index.rst), each opening the first page of its section.
 html_theme_options = {
     'accent_color': 'indigo',
+    # The bar above the top bar (_templates/partials/banner.html puts the link to the release notes
+    # in place of {changelog}). Once closed, it stays closed until the next release.
+    'announcement': ("Dendrify 3 is out! New features, many improvements, and a few changes that may "
+                     "affect older code. <a href=\"{changelog}\"><strong>See what's new →</strong></a>"),
     'github_url': 'https://github.com/Poirazi-Lab/dendrify',
     'nav_links': [
         {'title': 'Getting started', 'url': 'installation'},
-        {'title': 'Tutorials', 'url': 'tutorials/Dendrify_101'},
+        {'title': 'Tutorials', 'url': 'tutorials/index'},
         {'title': 'Examples', 'url': 'examples/playground'},
         {'title': 'Reference', 'url': 'api/classes'},
         {'title': 'Resources', 'url': 'support'},
@@ -116,6 +123,35 @@ def _reset_nav_sections(app, env):
     app._nav_sections = None
 
 
+COLAB_BADGE = 'src="https://colab.research.google.com/assets/colab-badge.svg"'
+COLAB_LINK = '<a class="reference external" href="https://colab.research.google.com/'
+
+
+def _local_colab_badge(app, pagename, templatename, context, doctree):
+    """Each tutorial opens with a Colab badge linking to the notebook in Colab. The site shows a
+    copy of the badge from _static, so pages load nothing from Google, and Colab opens in a new tab."""
+    body = context.get('body', '')
+    if COLAB_BADGE in body:
+        src = context['pathto']('_static/colab-badge.svg', 1)
+        body = body.replace(COLAB_BADGE, f'src="{src}" width="117" height="20"')
+        context['body'] = body.replace(COLAB_LINK, COLAB_LINK.replace('<a ', '<a target="_blank" rel="noopener" '))
+
+
+class _DropColabBadge(SphinxPostTransform):
+    """The PDF has no use for the Colab badge (an SVG that LaTeX cannot show either)."""
+    default_priority = 50   # before the remote images are downloaded
+
+    def run(self):
+        if self.app.builder.format == 'html':
+            return
+        for img in list(self.document.findall(nodes.image)):
+            if COLAB_BADGE == f'src="{img["uri"]}"':
+                link = img.parent if isinstance(img.parent, nodes.reference) else img
+                link.parent.remove(link)
+
+
 def setup(app):
+    app.add_post_transform(_DropColabBadge)
+    app.connect('html-page-context', _local_colab_badge)
     app.connect('env-updated', _reset_nav_sections)
     app.connect('html-page-context', _set_nav_section)
