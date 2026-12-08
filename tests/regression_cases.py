@@ -298,7 +298,7 @@ def case_dspike_amplification():
     dend.dspikes('Na', g_rise=30*nS, g_fall=14*nS)
     model = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
     model.config_dspikes('Na', **NA_DSPIKE_CONFIG)
-    neuron, ap_reset = model.make_neurongroup(
+    neuron = model.make_neurongroup(
         1, method='euler', threshold='V_soma > -40*mV',
         reset='V_soma = 40*mV', second_reset='V_soma=-50*mV',
         spike_width=0.8*ms, refractory=4*ms)
@@ -308,7 +308,7 @@ def case_dspike_amplification():
     syn.connect(p=1)
     M = StateMonitor(neuron, ['V_soma', 'V_dend'], record=True)
     S = SpikeMonitor(neuron)
-    net = Network(neuron, ap_reset, inp, syn, M, S)
+    net = Network(neuron, inp, syn, M, S)
     net.run(300*ms)
     return {"models": {"amplification": describe(model)},
             "arrays": {**traces(M, ['V_soma', 'V_dend']), **spikes(S)}}
@@ -328,20 +328,20 @@ def build_backprop_model():
                         cm=1*uF/(cm**2), gl=40*uS/(cm**2), v_rest=-65*mV,
                         r_axial=150*ohm*cm, scale_factor=2.8, spine_factor=1.5)
     model.config_dspikes('Na', **NA_DSPIKE_CONFIG)
-    neuron, ap_reset = model.make_neurongroup(
+    neuron = model.make_neurongroup(
         1, method='euler', threshold='V_soma > -40*mV',
         reset='V_soma = 40*mV', second_reset='V_soma=-55*mV',
         spike_width=0.8*ms, refractory=4*ms)
-    return model, neuron, ap_reset
+    return model, neuron
 
 
 def case_backprop():
     """examples_new/comp_backprop.py (physical dimensions, second reset)"""
-    model, neuron, ap_reset = build_backprop_model()
+    model, neuron = build_backprop_model()
     variables = ['V_soma', 'V_trunk', 'V_prox', 'V_dist']
     M = StateMonitor(neuron, variables, record=True)
     S = SpikeMonitor(neuron)
-    net = Network(neuron, ap_reset, M, S)
+    net = Network(neuron, M, S)
     net.run(10*ms)
     neuron.I_ext_soma = 115*pA
     net.run(60*ms)
@@ -361,7 +361,7 @@ def case_network():
     model = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
     model.config_dspikes('Na', **NA_DSPIKE_CONFIG)
     n = 40
-    neurons, ap_reset = model.make_neurongroup(
+    neurons = model.make_neurongroup(
         n, method='euler', threshold='V_soma > -40*mV',
         reset='V_soma = 40*mV', second_reset='V_soma=-50*mV',
         spike_width=0.8*ms, refractory=4*ms)
@@ -374,7 +374,7 @@ def case_network():
     s_rec.connect(p=0.1)
     S = SpikeMonitor(neurons)
     M = StateMonitor(neurons, ['V_soma', 'V_dend'], record=[0, 13])
-    net = Network(neurons, ap_reset, inp, s_in, s_rec, S, M)
+    net = Network(neurons, inp, s_in, s_rec, S, M)
     net.run(200*ms, namespace={'stimulus': stimulus})
     return {"models": {"network": describe(model)},
             "arrays": {**traces(M, ['V_soma', 'V_dend']), **spikes(S)}}

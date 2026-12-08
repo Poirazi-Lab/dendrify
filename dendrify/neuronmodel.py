@@ -17,7 +17,8 @@ import re
 from copy import deepcopy
 from typing import List, Optional, Tuple, Union
 
-from brian2 import NeuronGroup
+from brian2 import NeuronGroup, defaultclock
+from brian2.core.functions import timestep
 from brian2.units import Quantity, ms, pA, second, volt
 
 from .compartment import (Compartment, Dendrite, Soma, add_noise,
@@ -71,6 +72,16 @@ def _check_assignments(code: str, variables, argument: str):
                 f"'{name}' in {argument}='{code}' is not a variable of the "
                 "model, so this assignment would have no effect. Check the "
                 "spelling (e.g. 'V_soma').")
+
+
+def _group_dt(kwargs: dict) -> Quantity:
+    """The time step of a group created with ``kwargs``: its own ``clock`` or
+    ``dt`` if given, else Brian's default clock."""
+    if kwargs.get('clock') is not None:
+        return kwargs['clock'].dt
+    if kwargs.get('dt') is not None:
+        return kwargs['dt']
+    return defaultclock.dt
 
 
 def _report_missing(equations: str, namespace: dict, names: List[str]):
@@ -376,13 +387,12 @@ class NeuronModel:
                          init_events: bool = True,
                          show: bool = False,
                          **kwargs
-                         ) -> Union[NeuronGroup, Tuple]:
+                         ) -> NeuronGroup:
         """
-        Returns a Brian2 NeuronGroup object from a NeuronModel. If a second
-        reset is provided, it also returns the object that applies it, to
-        implement somatic action potentials with a more realistic shape which
-        also unlocks dendritic backpropagation. This method can also take all parameters that
-        are accepted by Brian's
+        Returns a Brian2 NeuronGroup object from a NeuronModel. A second reset
+        can give somatic action potentials a more realistic shape, which also
+        unlocks dendritic backpropagation. This method can also take all
+        parameters that are accepted by Brian's
         :doc:`NeuronGroup <brian2:reference/brian2.groups.neurongroup.NeuronGroup>`.
 
         Parameters
@@ -409,15 +419,16 @@ class NeuronModel:
             Code executed ``spike_width`` after each somatic spike (e.g.
             ``'V_soma = -55*mV'``), for more realistic somatic spikes: ``reset``
             sets the spike peak and ``second_reset`` the post-spike voltage.
-            Requires ``refractory`` to be at least ``spike_width``.
+            Requires ``refractory`` to be longer than ``spike_width`` by at
+            least one time step (a string ``refractory`` is not checked).
         spike_width : Quantity, optional
             The time interval between the two resets.
         init_rest : bool, optional
             Option to automatically initialize the voltages of all compartments
             at the specified resting potentials, by default True.
         init_events : bool, optional
-            Option to automatically initialize all custom events that required
-            for dendritic spiking, by default True.
+            Option to automatically initialize all custom events that are
+            required for dendritic spiking, by default True.
         show : bool, optional
             Option to print the automatically initialized parameters, by default
             False.
@@ -426,12 +437,8 @@ class NeuronModel:
 
         Returns
         -------
-        Union[NeuronGroup, Tuple]
-            If no second reset is added, it returns a NeuronGroup object.
-            Otherwise, it returns a tuple ``(NeuronGroup, ap_reset)``, where
-            ``ap_reset`` is the object that applies the second reset. It is
-            already part of the group, so adding it to a ``Network`` is
-            optional (and harmless).
+        NeuronGroup
+            The neuron group. A second reset, if given, is part of the group.
         """
 
         use_second_reset = second_reset is not None or spike_width is not None
@@ -444,14 +451,19 @@ class NeuronModel:
             check_units(spike_width, second, 'spike_width')
             if refractory is False or refractory is None:
                 raise ValueError(
-                    "A second reset needs a refractory period of at least "
-                    "spike_width; otherwise the neuron spikes again while its "
-                    "voltage is held at the first-reset value.")
-            if isinstance(refractory, Quantity) and refractory < spike_width:
-                raise ValueError(
-                    f"refractory ({refractory}) must be at least spike_width "
-                    f"({spike_width}); a shorter refractory period turns every "
-                    "action potential into a burst of spikes.")
+                    "A second reset needs a refractory period longer than "
+                    "spike_width; otherwise the neuron spikes again before "
+                    "the second reset.")
+            if isinstance(refractory, Quantity):
+                # Brian compares times in whole steps, so the check does too
+                # (0.85 ms and 0.8 ms are both 8 steps at dt = 0.1 ms).
+                dt = _group_dt(kwargs)
+                if timestep(refractory, dt) <= timestep(spike_width, dt):
+                    raise ValueError(
+                        f"refractory ({refractory}) must be longer than "
+                        f"spike_width ({spike_width}) by at least one time "
+                        f"step (dt = {dt}); otherwise the neuron spikes again "
+                        "before the second reset.")
 
         equations = self.equations
         namespace = self._resolved_parameters(warn=True)
@@ -505,14 +517,13 @@ class NeuronModel:
                     # up with the ones used by the integrator.
                     group.run_on_event(event, action)
 
-        ap_reset = None
         if use_second_reset:
             _check_assignments(second_reset, group.variables, 'second_reset')
-            # Part of the group: adding it to a Network as well is harmless,
-            # so existing scripts (Network(neuron, ap_reset, ...)) still work.
-            ap_reset = group.run_on_event('second_reset', second_reset)
+            # Like the dSpike actions, the resetter is part of the group, so a
+            # Network that contains the group runs it.
+            group.run_on_event('second_reset', second_reset)
 
-        return (group, ap_reset) if ap_reset is not None else group
+        return group
 
     def add_params(self, params_dict: dict):
         """

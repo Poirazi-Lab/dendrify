@@ -24,15 +24,6 @@ In this example we show:
 - How to implement back-propagating dSpikes in Dendrify.
 - How to achieve a more realistic somatic AP shape in I&F models, that is
   essential for the generation of bAPs.
-
-.. important::
-
-   When a ``second_reset`` is used, ``make_neurongroup`` also returns the
-   object that performs the second reset (a Brian ``Resetter``). It belongs to
-   the NeuronGroup, so a :doc:`Brian Network <brian2:user/running>` that
-   contains the group runs it too, and adding it to the network explicitly (as
-   in the example below) is optional. The ``refractory`` period must be at
-   least as long as ``spike_width``.
 """
 
 import brian2 as b
@@ -62,19 +53,19 @@ model.config_dspikes('Na', threshold=-35*mV,
                      reversal_rise='E_Na', reversal_fall='E_K')
 
 # Make a new neurongroup
-neuron, ap_reset = model.make_neurongroup(1, method='euler',
-                                          threshold='V_soma > -40*mV',
-                                          reset='V_soma = 40*mV',
-                                          second_reset='V_soma=-55*mV',
-                                          spike_width=0.8*ms,
-                                          refractory=4*ms)
+neuron = model.make_neurongroup(1, method='euler',
+                                threshold='V_soma > -40*mV',
+                                reset='V_soma = 40*mV',
+                                second_reset='V_soma=-55*mV',
+                                spike_width=0.8*ms,
+                                refractory=4*ms)
 
 # Record voltages
 vars = ['V_soma', 'V_trunk', 'V_prox', 'V_dist']
 M = b.StateMonitor(neuron, vars, record=True)
 
 # Run simulation
-net = b.Network(neuron, ap_reset, M)
+net = b.Network(neuron, M)
 net.run(10*ms)
 neuron.I_ext_soma = 115*pA
 net.run(100*ms)

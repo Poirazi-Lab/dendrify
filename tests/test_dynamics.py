@@ -217,23 +217,25 @@ def test_noise_assignment_reproducible_across_processes():
 # --------------------------------------------------------------------------- #
 # Second reset
 # --------------------------------------------------------------------------- #
-def test_second_reset_shapes_the_somatic_spike():
+@pytest.mark.parametrize('refractory', [4*ms, 0.9*ms])   # 0.9 ms: one step longer than spike_width
+def test_second_reset_shapes_the_somatic_spike(refractory):
     soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
     dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
     model = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
-    g, ap_reset = model.make_neurongroup(1, method='euler', threshold='V_soma > -40*mV',
-                                         reset='V_soma = 40*mV', second_reset='V_soma = -50*mV',
-                                         spike_width=0.8*ms, refractory=4*ms)
+    g = model.make_neurongroup(1, method='euler', threshold='V_soma > -40*mV',
+                               reset='V_soma = 40*mV', second_reset='V_soma = -50*mV',
+                               spike_width=0.8*ms, refractory=refractory)
     M = b.StateMonitor(g, 'V_soma', record=0)
     S = b.SpikeMonitor(g)
     g.I_ext_soma = 600*pA
-    b.Network(g, ap_reset, M, S).run(60*ms)
+    b.Network(g, M, S).run(60*ms)    # the second reset is part of the group
     assert S.num_spikes >= 3
     for t_spike in S.t[:-1]:
         step = int(round(t_spike / DT))
         assert M.V_soma[0][step + 1] == 40*mV          # first reset
         assert M.V_soma[0][step + 9] == -50*mV         # second reset, 0.8 ms later
-    assert np.diff(S.t / ms).min() >= 4
+    assert np.diff(S.t / ms).min() > 0.8               # one spike per action potential
+    assert np.diff(S.t / ms).min() >= refractory / ms
 
 
 @pytest.mark.parametrize('refractory,interval', [(50*ms, 500.0), (550*ms, 550.0)])

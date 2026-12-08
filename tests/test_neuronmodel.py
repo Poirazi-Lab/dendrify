@@ -187,11 +187,10 @@ SECOND_RESET = dict(threshold='V_soma > -40*mV', reset='V_soma = 40*mV',
                     refractory=4*ms)
 
 
-def test_second_reset_returns_group_and_reset_object():
-    out = two_comp().make_neurongroup(1, **SECOND_RESET)
-    assert isinstance(out, tuple) and len(out) == 2
-    group, ap_reset = out
-    b.Network(group, ap_reset).run(1*ms)
+def test_second_reset_returns_only_the_group():
+    group = two_comp().make_neurongroup(1, **SECOND_RESET)
+    assert isinstance(group, b.NeuronGroup)
+    b.Network(group).run(1*ms)
 
 
 @pytest.mark.parametrize('missing', ['second_reset', 'spike_width'])
@@ -202,9 +201,19 @@ def test_second_reset_requires_both_arguments(missing):
         two_comp().make_neurongroup(1, **kw)
 
 
-def test_second_reset_rejects_short_refractory():
-    with pytest.raises(ValueError):
-        two_comp().make_neurongroup(1, **{**SECOND_RESET, 'refractory': 0.3*ms})
+# spike_width is 8 steps at dt = 0.1 ms; refractory must be at least 9 steps.
+@pytest.mark.parametrize('refractory', [0.3*ms, 0.8*ms, 0.85*ms])
+def test_second_reset_rejects_refractory_not_longer_than_spike_width(refractory):
+    with pytest.raises(ValueError, match='longer than spike_width'):
+        two_comp().make_neurongroup(1, **{**SECOND_RESET, 'refractory': refractory})
+
+
+@pytest.mark.parametrize('refractory,extra', [(0.9*ms, {}),
+                                              (0.85*ms, {'dt': 0.05*ms})])
+def test_second_reset_accepts_refractory_one_step_longer(refractory, extra):
+    group = two_comp().make_neurongroup(1, **{**SECOND_RESET, 'refractory': refractory},
+                                        **extra)
+    b.Network(group).run(1*ms)
 
 
 # --------------------------------------------------------------------------- #

@@ -28,7 +28,7 @@ def test_cpp_standalone_matches_numpy(tmp_path):
     b.start_scope()
     b.set_device("cpp_standalone", directory=str(tmp_path), build_on_run=False)
     try:
-        _, neuron, ap_reset = build_backprop_model()
+        _, neuron = build_backprop_model()
         # Same protocol as case_backprop (0 / 115 / 0 pA for 10 / 60 / 20 ms),
         # driven by a TimedArray because standalone code cannot be changed
         # from Python between runs.
@@ -36,7 +36,7 @@ def test_cpp_standalone_matches_numpy(tmp_path):
                              dt=0.1*ms)
         neuron.run_regularly("I_ext_soma = drive(t)", when="start")
         M = b.StateMonitor(neuron, TRACES, record=True)
-        b.Network(neuron, ap_reset, M).run(90*ms, namespace={"drive": drive})
+        b.Network(neuron, M).run(90*ms, namespace={"drive": drive})
         b.device.build(directory=str(tmp_path), compile=True, run=True)
         got = {key: np.array(getattr(M, key), copy=True) for key in TRACES}
     finally:

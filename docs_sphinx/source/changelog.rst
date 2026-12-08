@@ -34,8 +34,9 @@ slightly different results. See the :doc:`migration guide <migration>` for the d
         message instead of an unexpected result.
       - Noise can no longer be combined with the ``'rk4'`` method, which would
         shrink it (see :doc:`known_issues`).
-      - The second reset also works in Brian's C++ standalone mode. It now
-        checks that the refractory period is at least as long as the spike
+      - The second reset runs inside the NeuronGroup, so ``make_neurongroup``
+        always returns just the group. It also works in Brian's C++ standalone
+        mode and checks that the refractory period is longer than the spike
         width.
 
       |br|

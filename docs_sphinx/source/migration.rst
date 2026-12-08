@@ -44,26 +44,30 @@ set.
 
 The second reset
 ~~~~~~~~~~~~~~~~
-``make_neurongroup`` still returns ``(group, ap_reset)`` when you use
-``second_reset``, and adding ``ap_reset`` to a ``Network`` still works. Three
+``make_neurongroup`` now returns only the NeuronGroup, also when you use
+``second_reset``. The second reset runs inside the group, like the dendritic
+spikes, so there is no ``ap_reset`` object to add to a ``Network``. Two more
 things changed.
 
-* ``refractory`` is required and must be at least as long as ``spike_width``.
-  With a shorter refractory period, Dendrify 2 turned each somatic spike into a
-  burst.
+* ``refractory`` must be longer than ``spike_width``. With a shorter refractory
+  period, Dendrify 2 turned each somatic spike into a burst, and with an equal
+  one into firing that never stopped.
 * A variable name in ``second_reset`` that does not exist in the model, such as
   a typo, raises an error. Dendrify 2 ignored it silently.
-* ``ap_reset`` is no longer a Brian ``Synapses`` object. It is the object that
-  runs the second reset as part of the NeuronGroup, so adding it to a
-  ``Network`` is optional. Code that used ``Synapses`` features of ``ap_reset``
-  needs to change.
 
 .. code-block:: python
 
+    # Dendrify 2
     neuron, ap_reset = model.make_neurongroup(
         1, threshold='V_soma > -40*mV', reset='V_soma = 40*mV',
-        second_reset='V_soma = -55*mV', spike_width=0.8*ms,
-        refractory=4*ms)   # at least spike_width
+        second_reset='V_soma = -55*mV', spike_width=0.8*ms, refractory=4*ms)
+    net = Network(neuron, ap_reset, M)
+
+    # Dendrify 3
+    neuron = model.make_neurongroup(
+        1, threshold='V_soma > -40*mV', reset='V_soma = 40*mV',
+        second_reset='V_soma = -55*mV', spike_width=0.8*ms, refractory=4*ms)
+    net = Network(neuron, M)
 
 ``cadIF`` in compartmental models
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

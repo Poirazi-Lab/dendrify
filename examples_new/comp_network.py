@@ -35,7 +35,7 @@ model_active.config_dspikes(
     reversal_rise='E_Na', reversal_fall='E_K')
 
 # Create a neuron group with passive dendrites
-neuron_passive, reset_p = model_passive.make_neurongroup(
+neuron_passive = model_passive.make_neurongroup(
     200, method='euler',
     threshold='V_soma > -40*mV',
     reset='V_soma = 40*mV',
@@ -44,7 +44,7 @@ neuron_passive, reset_p = model_passive.make_neurongroup(
     refractory=4*ms)
 
 # Create a neuron group with active dendrites
-neuron_active, reset_a = model_active.make_neurongroup(
+neuron_active = model_active.make_neurongroup(
     200, method='euler',
     threshold='V_soma > -40*mV',
     reset='V_soma = 40*mV',
@@ -86,13 +86,13 @@ spikes_active = b.SpikeMonitor(neuron_active)
 
 # Run simulation
 b.seed(123)  # for reproducibility
-net_passive = b.Network(neuron_passive, reset_p, Input_p,
+net_passive = b.Network(neuron_passive, Input_p,
                         S_input_passive, S_recurrent_passive,
                         spikes_passive)
 net_passive.run(550*ms)
 b.start_scope()  # clear previous simulation
 b.seed(123)  # for reproducibility
-net_active = b.Network(neuron_active, reset_a, Input_a,
+net_active = b.Network(neuron_active, Input_a,
                        S_input_active, S_recurrent_active,
                        spikes_active)
 net_active.run(550*ms)

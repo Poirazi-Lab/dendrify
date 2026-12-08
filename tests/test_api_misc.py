@@ -185,11 +185,11 @@ def test_second_reset_needs_refractory():
 
 
 def test_second_reset_allows_used_temporaries():
-    group, ap_reset = model().make_neurongroup(
+    group = model().make_neurongroup(
         1, threshold='V_soma > -40*mV', reset='V_soma = 40*mV',
         second_reset='v_new = -50*mV; V_soma = v_new', spike_width=0.8*ms,
         refractory=4*ms)
-    assert ap_reset is not None
+    assert 'second_reset' in group.events
 
 
 def test_missing_resting_potential_warns_and_skips(caplog):

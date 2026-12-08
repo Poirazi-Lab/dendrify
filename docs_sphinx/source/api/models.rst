@@ -737,10 +737,8 @@ the somatic spike a width, :meth:`.NeuronModel.make_neurongroup` accepts a
 second reset. The first reset sets a depolarized value and ``second_reset``
 applies ``spike_width`` later, e.g.
 ``reset='V_soma = 40*mV', second_reset='V_soma = -55*mV', spike_width=0.8*ms,
-refractory=4*ms``. The refractory period must be at least as long as
-``spike_width``. The second reset is a Brian custom event, and
-``make_neurongroup`` then returns ``(group, ap_reset)``, where ``ap_reset`` is the
-Brian object that performs it.
+refractory=4*ms``. The refractory period must be longer than ``spike_width``,
+so that the neuron cannot spike again before the second reset.
 
 **Examples:**
 
