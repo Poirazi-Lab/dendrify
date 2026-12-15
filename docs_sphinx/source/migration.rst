@@ -36,11 +36,11 @@ a warning and used a passive membrane instead. The available models are
 
 Noise with the ``'rk4'`` method
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-A model with noise can no longer be simulated with ``method='rk4'``, because
-``'rk4'`` roughly halves the noise amplitude (see :doc:`known_issues`). Use
-``'euler'``, the default of :meth:`.NeuronModel.make_neurongroup`. If an older
-simulation used ``'rk4'``, its noise was about half as strong as the value you
-set.
+A model with noise still runs with ``method='rk4'``, but Dendrify now prints a
+warning, because ``'rk4'`` reduces the noise amplitude to about 0.53 of
+``sigma`` (see :doc:`known_issues`). If an older simulation used ``'rk4'``, its
+noise was weaker than the value you set. To get the intended amplitude, switch
+to ``'euler'`` or multiply ``sigma`` by about 1.9.
 
 The second reset
 ~~~~~~~~~~~~~~~~

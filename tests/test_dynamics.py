@@ -1,4 +1,5 @@
 """Physics tests: short simulations checked against analytic results."""
+import logging
 import os
 import subprocess
 import sys
@@ -181,9 +182,27 @@ def test_noise_stationary_statistics():
     assert np.mean(values) == pytest.approx(2, abs=0.5)
 
 
-def test_noise_with_rk4_raises():
-    with pytest.raises(Exception):
-        noisy_point().make_neurongroup(10, method='rk4')
+def test_noise_with_rk4_warns_and_runs(caplog):
+    with caplog.at_level(logging.WARNING, logger='dendrify'):
+        g = noisy_point().make_neurongroup(10, method='rk4')
+    assert any("method='rk4'" in r.getMessage() and '1.9' in r.getMessage()
+               for r in caplog.records)
+    b.Network(g).run(1*ms)
+
+
+def test_rk4_noise_amplitude_and_its_compensation():
+    """rk4 reduces the noise SD to sqrt(10)/6 = 0.53 of sigma; multiplying
+    sigma by 6/sqrt(10), as the warning suggests, restores it."""
+    factor = 6 / np.sqrt(10)
+    measured = []
+    for sigma in [10*pA, 10*pA*factor]:
+        b.start_scope()
+        b.seed(11)
+        g = noisy_point(sigma=sigma).make_neurongroup(4000, method='rk4')
+        b.Network(g).run(60*ms)
+        measured.append(np.std(g.I_noise[:] / pA))
+    assert measured[0] == pytest.approx(10 / factor, rel=0.05)
+    assert measured[1] == pytest.approx(10, rel=0.05)
 
 
 NOISE_SCRIPT = textwrap.dedent("""

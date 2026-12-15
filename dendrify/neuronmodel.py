@@ -34,21 +34,26 @@ _ASSIGNMENT = re.compile(r'^\s*([A-Za-z_]\w*)\s*(?:\*\*|//|[-+*/%])?=(?!=)')
 
 
 def _check_noise_method(equations: str, method):
-    """Reject integration methods that miscompute Dendrify's randn() noise.
+    """Warn about integration methods that miscompute Dendrify's randn() noise.
 
     The noise term draws a new random number every time the equations are
-    evaluated. 'rk4' averages four evaluations per step and shrinks the noise
-    amplitude (sigma 5.3 instead of 10 pA in tests); single-draw methods
+    evaluated. 'rk4' averages four evaluations per step and reduces the noise
+    amplitude to sqrt(10)/6 = 0.53 of sigma (5.31 instead of 10 pA in tests);
+    multiplying sigma by 6/sqrt(10) = 1.9 restores it (10.07 pA, the same as
+    'euler', with unchanged mean and correlation time). Single-draw methods
     ('euler', 'rk2', 'heun', 'milstein', 'exponential_euler') are exact.
     """
     if 'randn()' not in equations:
         return
     first = method[0] if isinstance(method, (list, tuple)) and method else method
     if first == 'rk4':
-        raise ValueError(
-            "The model contains a noise current, which cannot be integrated "
-            "with method='rk4' (it would shrink the noise amplitude). Use "
-            "'euler' (recommended), 'rk2', 'heun' or 'milstein'.")
+        logger.warning(
+            "The model contains a noise current. With method='rk4', its "
+            "amplitude is about 0.53 times sigma, because 'rk4' averages four "
+            "random numbers per time step. For results comparable with "
+            "'euler', multiply sigma by about 1.9 (6/sqrt(10)), or use "
+            "'euler', 'rk2', 'heun' or 'milstein'.")
+        return
     if not isinstance(first, str):
         logger.warning(
             "The model contains a noise current (randn() in the equations). "
@@ -519,7 +524,7 @@ class NeuronModel:
 
         if use_second_reset:
             _check_assignments(second_reset, group.variables, 'second_reset')
-            # Like the dSpike actions, the resetter is part of the group, so a
+            # Like the dSpike actions, the second reset is part of the group, so a
             # Network that contains the group runs it.
             group.run_on_event('second_reset', second_reset)
 
@@ -956,8 +961,10 @@ class PointNeuronModel:
            The noise term uses ``randn()``. It has the intended amplitude
            with the ``'euler'`` method (and with ``'rk2'``, ``'heun'``,
            ``'milstein'`` and ``'exponential_euler'``). ``'rk4'`` averages
-           four random draws per step and roughly halves the amplitude, so
-           ``make_neurongroup`` rejects it. Brian's ``xi`` is not used
+           four random draws per step and reduces the amplitude to about
+           0.53 of ``sigma``, so ``make_neurongroup`` prints a warning. To
+           get the same noise as with ``'euler'``, multiply ``sigma`` by
+           about 1.9. Brian's ``xi`` is not used
            because it currently assigns seeded random numbers to compartments
            in an order that can change between Python sessions. See
            :doc:`/known_issues`.
@@ -987,8 +994,8 @@ class PointNeuronModel:
             Passed to :class:`~brian2.groups.neurongroup.NeuronGroup`, e.g.
             ``threshold``, ``reset``, ``refractory`` and ``method``. Unlike
             :meth:`.NeuronModel.make_neurongroup`, ``method`` has no default
-            here, so Brian chooses it. With noise, ``method='rk4'`` raises
-            an error (see :meth:`noise`).
+            here, so Brian chooses it. With noise, ``method='rk4'`` prints a
+            warning (see :meth:`noise`).
 
         Returns
         -------

@@ -527,8 +527,10 @@ class Compartment:
            The noise term uses ``randn()``. It has the intended amplitude
            with the ``'euler'`` method (and with ``'rk2'``, ``'heun'``,
            ``'milstein'`` and ``'exponential_euler'``). ``'rk4'`` averages
-           four random draws per step and roughly halves the amplitude, so
-           ``make_neurongroup`` rejects it. Brian's ``xi`` is not used
+           four random draws per step and reduces the amplitude to about
+           0.53 of ``sigma``, so ``make_neurongroup`` prints a warning. To
+           get the same noise as with ``'euler'``, multiply ``sigma`` by
+           about 1.9. Brian's ``xi`` is not used
            because it currently assigns seeded random numbers to compartments
            in an order that can change between Python sessions. See
            :doc:`/known_issues`.

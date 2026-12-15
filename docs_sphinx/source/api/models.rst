@@ -648,8 +648,8 @@ around :math:`\mu` with standard deviation :math:`\sigma` and correlation time
      - 0 pA
 
 Use the ``'euler'`` method, which is the default of
-:meth:`.NeuronModel.make_neurongroup`. ``'rk4'`` would roughly halve the noise
-amplitude, so it raises an error (see :doc:`../known_issues`).
+:meth:`.NeuronModel.make_neurongroup`. ``'rk4'`` reduces the noise
+amplitude to about half and prints a warning (see :doc:`../known_issues`).
 
 **Examples:**
 

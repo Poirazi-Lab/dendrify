@@ -31,9 +31,13 @@ We measured the standard deviation of the noise current for a target of 10 pA
    * - ``'rk4'``
      - 5.30 pA
 
-``make_neurongroup`` therefore raises an error when a model with noise uses
-``'rk4'``, and prints a warning for methods defined by the user. Use
-``'euler'``, the default of :meth:`.NeuronModel.make_neurongroup`.
+``make_neurongroup`` therefore prints a warning when a model with noise uses
+``'rk4'`` or a method defined by the user. With ``'rk4'``, multiplying
+``sigma`` by :math:`6/\sqrt{10} \approx 1.9` restores the intended amplitude.
+In our tests this gave the same standard deviation and correlation time of the
+noise current as ``'euler'`` (10.07 pA for both, :math:`\tau` = 5 ms). The
+simplest choice remains ``'euler'``, the default of
+:meth:`.NeuronModel.make_neurongroup`.
 
 Why Dendrify does not use Brian's ``xi``
 ----------------------------------------
