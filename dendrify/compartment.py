@@ -926,6 +926,11 @@ class Dendrite(Compartment):
         calcium-like) and a negative current (potassium-like current) when a
         specified dSpike threshold is crossed.
 
+        Each dSpike is a custom event named ``spike_<name>_<compartment>`` (for
+        example ``spike_Na_dend``), which an EventMonitor can record. The
+        monitor records the time step of the threshold crossing, one ``dt``
+        before the onset.
+
         .. hint::
 
            The dendritic spiking mechanism as implemented here has three
