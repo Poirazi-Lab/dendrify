@@ -691,32 +691,42 @@ class NeuronModel:
         Raises
         ------
         ValueError
-            If two compartments set different values for the same name. Names
-            without a compartment suffix (e.g. ``E_GABA``) are shared by the
-            whole model, so they must be set once (e.g. with
-            :meth:`add_params`).
+            If two compartments set different values for the same name and
+            :meth:`add_params` does not set it. Names without a compartment
+            suffix (e.g. ``E_GABA``) are shared by the whole model, so they
+            must be set once (e.g. with :meth:`add_params`).
         """
         return self._resolved_parameters()
 
     def _resolved_parameters(self, warn: bool = False) -> dict:
         d_out = dict(EphysProperties.DEFAULT_PARAMS)
-        explicit, owner = {}, {}
+        model_level = self._extra_params or {}
+        explicit, owners = {}, {}   # owners: name -> [(compartment, value)]
         for comp in self._compartments:
             for key, value in comp._resolved_parameters(warn).items():
-                if key in explicit and not same_value(explicit[key], value):
+                # A model-level value settles a conflict between compartments.
+                if (key in explicit and key not in model_level
+                        and not same_value(explicit[key], value)):
                     raise ValueError(
-                        f"'{key}' is set to {explicit[key]} in '{owner[key]}' "
-                        f"and to {value} in '{comp.name}'. A parameter without "
-                        "a compartment suffix is shared by the whole model; set "
-                        "it once, e.g. with NeuronModel.add_params.")
-                explicit[key], owner[key] = value, comp.name
+                        f"'{key}' is set to {explicit[key]} in "
+                        f"'{owners[key][-1][0]}' and to {value} in '{comp.name}'. "
+                        "A parameter without a compartment suffix is shared by "
+                        "the whole model; set it once, e.g. with "
+                        "NeuronModel.add_params.")
+                explicit[key] = value
+                owners.setdefault(key, []).append((comp.name, value))
         d_out.update(explicit)
-        for key, value in (self._extra_params or {}).items():
-            if warn and key in explicit and not same_value(explicit[key], value):
+        for key, value in model_level.items():
+            replaced = [(name, v) for name, v in owners.get(key, [])
+                        if not same_value(v, value)]
+            if warn and replaced:
+                values = [f"{v} from '{name}'" for name, v in replaced]
+                listed = (values[0] if len(values) == 1
+                          else ', '.join(values[:-1]) + ' and ' + values[-1])
                 logger.warning(
                     "NeuronModel.add_params sets '%s' = %s, overriding the "
-                    "value %s from '%s' (model-level values win).",
-                    key, value, explicit[key], owner[key])
+                    "%s %s (model-level values win).",
+                    key, value, 'value' if len(values) == 1 else 'values', listed)
             d_out[key] = value
         return d_out
 
