@@ -7,7 +7,7 @@ from brian2.units import cm, mV, ms, nS, pF, uF, um, uS
 
 from dendrify import Compartment, Dendrite, NeuronModel, PointNeuronModel, Soma
 from dendrify.ephysproperties import EphysProperties
-from dendrify.utils import DimensionlessCompartmentError
+from dendrify.utils import DimensionlessCompartmentError, same_value
 
 
 # --------------------------------------------------------------------------- #
@@ -22,6 +22,36 @@ def test_missing_geometry_gives_none(caplog):
         assert e.g_cylinder is None
         assert EphysProperties.g_couple(e, e) is None
     assert caplog.records
+
+
+def test_model_names_the_values_missing_geometry_leaves_out(caplog):
+    soma = Soma('soma', length=25*um)          # no diameter
+    dend = Dendrite('dend', length=100*um, diameter=1*um)
+    model = NeuronModel([(soma, dend, 10*nS)], cm=1*uF/(cm**2), gl=40*uS/(cm**2),
+                        v_rest=-65*mV)
+    assert 'C_soma' not in model.parameters and 'C_dend' in model.parameters
+    with caplog.at_level(logging.WARNING):
+        model.make_neurongroup(1)
+    assert 'have no value: C_soma, gL_soma' in caplog.text
+
+
+def test_same_value_compares_units_and_plain_values():
+    assert same_value(-70*mV, -70*mV)
+    assert not same_value(-70*mV, -70*nS)      # same number, other unit
+    assert not same_value(-70*mV, -0.07)       # unit missing
+    assert same_value('E_Na', 'E_Na')          # not quantities: compared with ==
+    assert not same_value('E_Na', 'E_K')
+
+
+def test_add_params_twice_merges_the_values():
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    model = NeuronModel([(Soma('s', cm_abs=200*pF, gl_abs=10*nS),
+                          Dendrite('d', cm_abs=50*pF, gl_abs=2.5*nS), 15*nS)], v_rest=-60*mV)
+    point = PointNeuronModel('leakyIF', cm_abs=100*pF, gl_abs=10*nS, v_rest=-65*mV)
+    for obj in (soma, model, point):
+        obj.add_params({'foo': 1*mV, 'bar': 2*mV})
+        obj.add_params({'bar': 3*mV})
+        assert (obj.parameters['foo'], obj.parameters['bar']) == (1*mV, 3*mV), obj
 
 
 def test_dimensionless_without_values_gives_none():

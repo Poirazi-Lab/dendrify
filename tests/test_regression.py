@@ -5,14 +5,12 @@ Regenerate (only for an intended, documented change):
     pytest tests/test_regression.py --update-golden
 """
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-from regression_cases import CASES
-
-GOLDEN_DIR = Path(__file__).parent / "data" / "golden"
+from helpers import GOLDEN_DIR, assert_arrays_match, load_golden
+from regression_cases import CASES, run_case
 
 
 def _save(name, result):
@@ -20,14 +18,6 @@ def _save(name, result):
     with open(GOLDEN_DIR / f"{name}.json", "w") as f:
         json.dump(result["models"], f, indent=1, sort_keys=True)
     np.savez_compressed(GOLDEN_DIR / f"{name}.npz", **result["arrays"])
-
-
-def _load(name):
-    with open(GOLDEN_DIR / f"{name}.json") as f:
-        models = json.load(f)
-    with np.load(GOLDEN_DIR / f"{name}.npz") as data:
-        arrays = {k: data[k] for k in data.files}
-    return models, arrays
 
 
 def _assert_param_equal(key, expected, actual):
@@ -44,14 +34,14 @@ def _assert_param_equal(key, expected, actual):
 
 @pytest.mark.parametrize("name", sorted(CASES))
 def test_golden(name, request):
-    result = CASES[name]()
+    result = run_case(name)
     # Round-trip through JSON so that the comparison sees the stored types.
     models = json.loads(json.dumps(result["models"], sort_keys=True))
     if request.config.getoption("--update-golden"):
         _save(name, result)
         pytest.skip(f"golden reference for '{name}' regenerated")
 
-    exp_models, exp_arrays = _load(name)
+    exp_models, exp_arrays = load_golden(name)
 
     # 1) Generated code and parameters
     assert models.keys() == exp_models.keys()
@@ -67,14 +57,4 @@ def test_golden(name, request):
             _assert_param_equal(f"{model_name}.{key}", value, got["parameters"][key])
 
     # 2) Simulation output
-    arrays = result["arrays"]
-    assert arrays.keys() == exp_arrays.keys()
-    for key, expected in exp_arrays.items():
-        actual = arrays[key]
-        assert actual.shape == expected.shape, f"{key}: shape changed"
-        if key.endswith("spike_i"):
-            np.testing.assert_array_equal(actual, expected, err_msg=key)
-        else:
-            scale = np.max(np.abs(expected)) if expected.size else 0.0
-            np.testing.assert_allclose(actual, expected, rtol=1e-9,
-                                       atol=1e-9 * scale, err_msg=key)
+    assert_arrays_match(result["arrays"], exp_arrays)

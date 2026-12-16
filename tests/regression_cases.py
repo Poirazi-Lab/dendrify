@@ -5,12 +5,15 @@ Each case is a shortened, deterministic version of one or more examples in
 
 - ``models``: name -> description of a Dendrify model (equations, parameters,
   events and event actions), so any change in the generated Brian2 code shows up.
-- ``arrays``: name -> numpy array (SI units, units stripped) with simulation
-  output: voltages, currents, spike indices and spike times.
+- ``arrays``: name -> reader of a numpy array (SI units, units stripped) with
+  simulation output: voltages, currents, spike indices and spike times.
+  ``run_case`` calls the readers after the run, because C++ standalone fills
+  the monitors only when it has built and run the project.
 
 ``test_regression.py`` compares these against reference files in
-``tests/data/golden``. Regenerate the references (only for a deliberate,
-agreed change) with ``pytest tests/test_regression.py --update-golden``.
+``tests/data/golden``, and ``test_backends.py`` runs them with Cython and
+C++ standalone. Regenerate the references (only for a deliberate, agreed
+change) with ``pytest tests/test_regression.py --update-golden``.
 """
 import numpy as np
 from brian2 import (Network, PoissonGroup, SpikeGeneratorGroup, SpikeMonitor,
@@ -48,16 +51,28 @@ def describe(model):
     return out
 
 
+# The readers copy (np.array(..., copy=True)): monitor arrays can be views
+# into Brian-owned memory that is released once the network is
+# garbage-collected.
 def traces(monitor, variables, prefix=""):
-    # np.array(..., copy=True): monitor arrays can be views into Brian-owned
-    # memory that is released once the network is garbage-collected.
-    return {f"{prefix}{var}": np.array(getattr(monitor, var), dtype=float, copy=True)
+    return {f"{prefix}{var}":
+            lambda var=var: np.array(getattr(monitor, var), dtype=float, copy=True)
             for var in variables}
 
 
 def spikes(monitor, prefix=""):
-    return {f"{prefix}spike_i": np.array(monitor.i[:], dtype=np.int64, copy=True),
-            f"{prefix}spike_t": np.array(monitor.t[:], dtype=float, copy=True)}
+    return {f"{prefix}spike_i": lambda: np.array(monitor.i[:], dtype=np.int64, copy=True),
+            f"{prefix}spike_t": lambda: np.array(monitor.t[:], dtype=float, copy=True)}
+
+
+def run_case(name, after_run=None):
+    """Run a case and read its monitors. ``after_run`` is called between the
+    two, e.g. to build and run a C++ standalone project."""
+    result = CASES[name]()
+    if after_run is not None:
+        after_run()
+    return {"models": result["models"],
+            "arrays": {key: read() for key, read in result["arrays"].items()}}
 
 
 ADEX_PARAMS = {'Vth': -50.4*mV, 'DeltaT': 2*mV, 'tauw': 144*ms, 'a': 4*nS,
@@ -315,7 +330,7 @@ def case_dspike_amplification():
 
 
 def build_backprop_model():
-    """Model of examples_new/comp_backprop.py; also used by test_backends.py."""
+    """Model of examples_new/comp_backprop.py."""
     soma = Soma('soma', model='leakyIF', length=25*um, diameter=25*um)
     trunk = Dendrite('trunk', length=100*um, diameter=2.5*um)
     prox = Dendrite('prox', length=100*um, diameter=1*um)

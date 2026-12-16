@@ -1,46 +1,47 @@
 """Dendrify models must give the same results on every Brian2 code-generation
-backend: numpy (used everywhere else in the tests), Cython and C++ standalone."""
+backend: numpy (used everywhere else in the tests), Cython and C++ standalone.
+Every golden case runs with Cython and C++ standalone and is compared with its
+stored reference, which was recorded with numpy."""
 import brian2 as b
 import numpy as np
 import pytest
-from brian2.devices.device import reset_device
-from brian2.units import ms, pA
 
-from regression_cases import build_backprop_model, case_backprop
+from helpers import assert_arrays_match, load_golden, on_backend
+from regression_cases import CASES, run_case
 
-TRACES = ["V_soma", "V_trunk", "V_prox", "V_dist"]
+pytestmark = pytest.mark.slow
 
-
-@pytest.mark.slow
-def test_cython_matches_numpy():
-    ref = case_backprop()["arrays"]
-    b.start_scope()
-    b.prefs.codegen.target = "cython"
-    got = case_backprop()["arrays"]
-    np.testing.assert_array_equal(got["spike_i"], ref["spike_i"])
-    for key in TRACES + ["spike_t"]:
-        np.testing.assert_allclose(got[key], ref[key], rtol=1e-9, atol=1e-12, err_msg=key)
+# For connect(p < 0.25), Cython and C++ standalone draw the synapses with a
+# jump algorithm, while numpy does so only for more than 1000 candidates
+# (Brian's synapses_create_generator templates). These cases therefore get
+# other synapses than their numpy references; the two compiled backends must
+# agree with each other instead.
+RANDOM_WIRING = {"network", "point_lif_inhibition"}
 
 
-@pytest.mark.slow
-def test_cpp_standalone_matches_numpy(tmp_path):
-    ref = case_backprop()["arrays"]
-    b.start_scope()
-    b.set_device("cpp_standalone", directory=str(tmp_path), build_on_run=False)
-    try:
-        _, neuron = build_backprop_model()
-        # Same protocol as case_backprop (0 / 115 / 0 pA for 10 / 60 / 20 ms),
-        # driven by a TimedArray because standalone code cannot be changed
-        # from Python between runs.
-        drive = b.TimedArray(np.r_[np.zeros(100), np.full(600, 115.0), np.zeros(200)] * pA,
-                             dt=0.1*ms)
-        neuron.run_regularly("I_ext_soma = drive(t)", when="start")
-        M = b.StateMonitor(neuron, TRACES, record=True)
-        b.Network(neuron, M).run(90*ms, namespace={"drive": drive})
-        b.device.build(directory=str(tmp_path), compile=True, run=True)
-        got = {key: np.array(getattr(M, key), copy=True) for key in TRACES}
-    finally:
-        b.device.reinit()
-        reset_device()
-    for key in TRACES:
-        np.testing.assert_allclose(got[key], ref[key], rtol=1e-9, atol=1e-12, err_msg=key)
+@pytest.mark.parametrize("name", sorted(CASES))
+@pytest.mark.parametrize("backend", ["cython", "cpp_standalone"])
+def test_golden_case(backend, name, tmp_path):
+    with on_backend(backend, tmp_path) as after_run:
+        arrays = run_case(name, after_run)["arrays"]
+    _, expected = load_golden(name)
+    if name not in RANDOM_WIRING:
+        assert_arrays_match(arrays, expected)
+        return
+    # Other synapses: the same quantities are recorded for the same time, and
+    # the simulation stays finite.
+    assert arrays.keys() == expected.keys()
+    for key, values in arrays.items():
+        if not key.endswith(("spike_i", "spike_t")):
+            assert values.shape == expected[key].shape, key
+        assert np.all(np.isfinite(values)), key
+
+
+@pytest.mark.parametrize("name", sorted(RANDOM_WIRING))
+def test_random_wiring_cases_agree_between_compiled_backends(name, tmp_path):
+    arrays = {}
+    for backend in ("cython", "cpp_standalone"):
+        b.start_scope()
+        with on_backend(backend, tmp_path / backend) as after_run:
+            arrays[backend] = run_case(name, after_run)["arrays"]
+    assert_arrays_match(arrays["cpp_standalone"], arrays["cython"])

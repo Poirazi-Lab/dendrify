@@ -6,7 +6,7 @@ import pytest
 from brian2 import Equations
 from brian2.units import mV, ms, nS, pA, pF
 
-from helpers import assert_quantity_close
+from helpers import BACKENDS, assert_quantity_close, on_backend
 
 from dendrify import Dendrite, NeuronModel, PointNeuronModel, Soma
 from dendrify.compartment import gaba_b_kernel, gaba_b_peak
@@ -30,8 +30,9 @@ def analytic(t, t_slow=None, a=0.8):
 
 
 def conductance_trace(owner_soma, method, dt, t_slow, spikes_ms=(0, 100),
-                      duration=3000*ms, tag='x'):
-    """Integrate only the GABA_B equations and return (t, g/g_max)."""
+                      duration=3000*ms, tag='x', after_run=None):
+    """Integrate only the GABA_B equations and return (t, g/g_max).
+    ``after_run`` is called before the monitor is read (see helpers.on_backend)."""
     b.defaultclock.dt = dt
     sfx = '_soma' if owner_soma else ''
     holder = soma() if owner_soma else PointNeuronModel(
@@ -54,10 +55,12 @@ def conductance_trace(owner_soma, method, dt, t_slow, spikes_ms=(0, 100),
     for t_spike in spikes_ms:
         if t_spike*ms > t_now:
             net.run(t_spike*ms - t_now)
-        setattr(G, f's_GABA_B_{n}', getattr(G, f's_GABA_B_{n}')[:] + 1)
+        setattr(G, f's_GABA_B_{n}', f's_GABA_B_{n} + 1')   # a presynaptic spike
         t_now = t_spike*ms
     net.run(duration - t_now)
-    return M.t, M.g[0]
+    if after_run is not None:
+        after_run()
+    return M.t[:].copy(), M.g[0][:].copy()   # owned copies outlive the device
 
 
 # --------------------------------------------------------------------------- #
@@ -84,12 +87,14 @@ def test_two_decay_peak_is_the_maximum():
         analytic(t, T_SLOW).max(), rel=1e-9)
 
 
+@pytest.mark.parametrize('backend', BACKENDS)
 @pytest.mark.parametrize('owner_soma', [True, False])
 @pytest.mark.parametrize('t_slow', [None, T_SLOW])
-def test_equations_reproduce_kernel_exactly(owner_soma, t_slow):
+def test_equations_reproduce_kernel_exactly(owner_soma, t_slow, backend, tmp_path):
     """Exact integration of the generated linear filters equals Eq. 3.3,
     including the superposition of two spikes."""
-    t, g = conductance_trace(owner_soma, 'exact', 0.1*ms, t_slow)
+    with on_backend(backend, tmp_path) as after_run:
+        t, g = conductance_trace(owner_soma, 'exact', 0.1*ms, t_slow, after_run=after_run)
     expected = analytic(t, t_slow) + analytic(t - 100*ms, t_slow)
     np.testing.assert_allclose(g, expected, rtol=0, atol=1e-12)
 

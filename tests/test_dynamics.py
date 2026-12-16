@@ -11,6 +11,7 @@ import pytest
 from brian2.units import mV, ms, nA, nS, pA, pF
 
 from dendrify import Dendrite, NeuronModel, PointNeuronModel, Soma
+from helpers import BACKENDS, on_backend
 
 DT = 0.1 * ms
 
@@ -86,27 +87,28 @@ def dspike_neuron(refractory=50*ms, offset_fall=0.2*ms):
     return model
 
 
-def windows(model, runs, current=3*nA):
+def windows(model, runs, current=3*nA, after_run=None):
     """Simulate; return (onset, duration) of every rise and fall pulse in ms.
 
     ``runs`` is a list of (dt, duration). Conductances are recorded right
     before the state update, i.e. the values the integrator actually uses.
+    ``after_run`` is called before the monitor is read (see helpers.on_backend).
     """
     g = model.make_neurongroup(1, method='euler')
     M = b.StateMonitor(g, ['g_rise_Na_dend', 'g_fall_Na_dend'], record=0,
                        when='groups', order=-1)
     net = b.Network(g, M)
     g.I_ext_dend = current
-    t, rise, fall, dts = [], [], [], []
+    dts = []
     for dt, duration in runs:
         b.defaultclock.dt = dt
-        start = len(M.t)
         net.run(duration)
-        t += list(M.t[start:] / ms)
-        rise += list(M.g_rise_Na_dend[0][start:])
-        fall += list(M.g_fall_Na_dend[0][start:])
-        dts += [float(dt / ms)] * (len(M.t) - start)
-    t, dts = np.array(t), np.array(dts)
+        dts += [float(dt / ms)] * int(round(float(duration / dt)))
+    if after_run is not None:
+        after_run()
+    t, dts = np.asarray(M.t / ms), np.array(dts)
+    assert len(t) == len(dts)
+    rise, fall = M.g_rise_Na_dend[0], M.g_fall_Na_dend[0]
 
     def pulses(g_values):
         on = (np.array(g_values) > 0).astype(int)
@@ -144,9 +146,12 @@ def test_dspike_windows_with_dt_set_after_configuration():
     assert fall[0][1] == pytest.approx(2.4)
 
 
-def test_dspike_windows_across_dt_switch():
-    model = dspike_neuron(refractory=5*ms)
-    rise, fall = windows(model, [(0.1*ms, 8.7*ms), (0.025*ms, 12*ms), (0.1*ms, 10*ms)])
+@pytest.mark.parametrize('backend', BACKENDS)
+def test_dspike_windows_across_dt_switch(backend, tmp_path):
+    with on_backend(backend, tmp_path) as after_run:
+        model = dspike_neuron(refractory=5*ms)
+        rise, fall = windows(model, [(0.1*ms, 8.7*ms), (0.025*ms, 12*ms), (0.1*ms, 10*ms)],
+                             after_run=after_run)
     end = 8.7 + 12 + 10
     complete_rise = [r for r in rise if r[0] + 1.2 <= end]   # skip pulses cut by the end
     complete_fall = [f for f in fall if f[0] + 2.4 <= end]
@@ -164,6 +169,33 @@ def test_dspike_zero_offset():
     assert fall[0][0] == pytest.approx(rise[0][0])
 
 
+def test_two_dspike_types_in_one_dendrite():
+    """Na and Ca dSpikes in the same dendrite: each type has its own event and
+    action, and each of its events opens its own conductance one step later."""
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    dend.dspikes('Na', g_rise=30*nS, g_fall=14*nS)
+    dend.dspikes('Ca', g_rise=5*nS, g_fall=5*nS)
+    model = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
+    model.config_dspikes('Na', threshold=-35*mV, duration_rise=1.2*ms,
+                         duration_fall=2.4*ms, offset_fall=0.2*ms, refractory=5*ms,
+                         reversal_rise='E_Na', reversal_fall='E_K')
+    model.config_dspikes('Ca', threshold=-20*mV, duration_rise=10*ms,
+                         duration_fall=20*ms, offset_fall=5*ms, refractory=30*ms,
+                         reversal_rise='E_Ca', reversal_fall='E_K')
+    assert sorted(model.event_actions) == ['spike_Ca_dend', 'spike_Na_dend']
+    g = model.make_neurongroup(1, method='euler')
+    events = {x: b.EventMonitor(g, f'spike_{x}_dend') for x in ('Na', 'Ca')}
+    M = b.StateMonitor(g, ['g_rise_Na_dend', 'g_rise_Ca_dend'], record=0)
+    g.I_ext_dend = 3*nA
+    b.Network(g, M, *events.values()).run(100*ms)
+    for x, monitor in events.items():
+        is_open = getattr(M, f'g_rise_{x}_dend')[0] > 0
+        onsets = M.t[np.flatnonzero(np.diff(np.r_[0, is_open.astype(int)]) == 1)]
+        assert len(monitor.t) >= 2, x
+        np.testing.assert_allclose(onsets / ms, (monitor.t + DT) / ms, err_msg=x)
+
+
 # --------------------------------------------------------------------------- #
 # Noise
 # --------------------------------------------------------------------------- #
@@ -173,11 +205,14 @@ def noisy_point(sigma=10*pA, mean=2*pA, tau=5*ms):
     return m
 
 
-def test_noise_stationary_statistics():
-    b.seed(11)
-    g = noisy_point().make_neurongroup(4000, method='euler')
-    b.Network(g).run(60*ms)
-    values = g.I_noise[:] / pA
+@pytest.mark.parametrize('backend', BACKENDS)
+def test_noise_stationary_statistics(backend, tmp_path):
+    with on_backend(backend, tmp_path) as after_run:
+        b.seed(11)
+        g = noisy_point().make_neurongroup(4000, method='euler')
+        b.Network(g).run(60*ms)
+        after_run()
+        values = g.I_noise[:] / pA
     assert np.std(values) == pytest.approx(10, rel=0.05)
     assert np.mean(values) == pytest.approx(2, abs=0.5)
 
@@ -187,6 +222,14 @@ def test_noise_with_rk4_warns_and_runs(caplog):
         g = noisy_point().make_neurongroup(10, method='rk4')
     assert any("method='rk4'" in r.getMessage() and '1.9' in r.getMessage()
                for r in caplog.records)
+    b.Network(g).run(1*ms)
+
+
+def test_noise_with_custom_method_warns_and_runs(caplog):
+    method = b.ExplicitStateUpdater('x_new = x + dt*f(x,t)')   # a custom euler
+    with caplog.at_level(logging.WARNING, logger='dendrify'):
+        g = noisy_point().make_neurongroup(10, method=method)
+    assert any('custom integration method' in r.getMessage() for r in caplog.records)
     b.Network(g).run(1*ms)
 
 
@@ -255,6 +298,26 @@ def test_second_reset_shapes_the_somatic_spike(refractory):
         assert M.V_soma[0][step + 9] == -50*mV         # second reset, 0.8 ms later
     assert np.diff(S.t / ms).min() > 0.8               # one spike per action potential
     assert np.diff(S.t / ms).min() >= refractory / ms
+
+
+def test_second_reset_with_a_refractory_expression():
+    """Brian also takes refractory as an expression. Dendrify cannot check its
+    length when it builds the group, and the second reset works the same."""
+    traces = []
+    for refractory in (4*ms, '4*ms'):
+        b.start_scope()
+        soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+        dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+        model = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
+        g = model.make_neurongroup(1, method='euler', threshold='V_soma > -40*mV',
+                                   reset='V_soma = 40*mV', second_reset='V_soma = -50*mV',
+                                   spike_width=0.8*ms, refractory=refractory)
+        M = b.StateMonitor(g, 'V_soma', record=0)
+        g.I_ext_soma = 600*pA
+        b.Network(g, M).run(60*ms)
+        traces.append(M.V_soma[0][:])
+    assert np.sum(traces[0] == -50*mV) >= 3
+    np.testing.assert_array_equal(traces[1], traces[0])
 
 
 @pytest.mark.parametrize('refractory,interval', [(50*ms, 500.0), (550*ms, 550.0)])

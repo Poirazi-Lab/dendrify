@@ -1,7 +1,8 @@
 """NeuronModel: assembly, parameter handling and NeuronGroup creation."""
 import brian2 as b
+import numpy as np
 import pytest
-from brian2.units import cm, mV, ms, nS, ohm, pF, uF, um, uS
+from brian2.units import cm, mV, ms, nA, nS, ohm, pA, pF, uF, um, uS
 
 from dendrify import Dendrite, NeuronModel, Soma
 from dendrify.utils import DimensionlessCompartmentError
@@ -59,6 +60,30 @@ def test_self_connection_raises():
     a = Soma('x', cm_abs=1*pF, gl_abs=1*nS)
     with pytest.raises(ValueError):
         NeuronModel([(a, a, 1*nS)])
+
+
+def test_pair_order_does_not_change_the_model():
+    """(dend, soma) couples like (soma, dend), also when a compartment is the
+    second element of several pairs."""
+    def simulate(reverse):
+        b.start_scope()
+        soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+        d1 = Dendrite('d1', cm_abs=50*pF, gl_abs=2.5*nS)
+        d2 = Dendrite('d2', cm_abs=40*pF, gl_abs=2*nS)
+        pairs = ([(d1, soma, 15*nS), (d2, soma, 10*nS)] if reverse
+                 else [(soma, d1, 15*nS), (soma, d2, 10*nS)])
+        model = NeuronModel(pairs, v_rest=-60*mV)
+        g = model.make_neurongroup(1, method='euler')
+        M = b.StateMonitor(g, ['V_soma', 'V_d1', 'V_d2'], record=0)
+        g.I_ext_d1 = 100*pA
+        b.Network(g, M).run(20*ms)
+        return model.parameters, np.array([M.V_soma[0], M.V_d1[0], M.V_d2[0]])
+
+    p_forward, v_forward = simulate(reverse=False)
+    p_reverse, v_reverse = simulate(reverse=True)
+    assert p_reverse.keys() == p_forward.keys()
+    assert p_reverse['g_soma_d2'] == p_reverse['g_d2_soma'] == 10*nS
+    np.testing.assert_allclose(v_reverse, v_forward, rtol=1e-12)
 
 
 @pytest.mark.parametrize('bad', [[(Soma('x'),)], [('x', 'y')]])
@@ -131,6 +156,20 @@ def test_partial_config_dspikes_keeps_other_parameters():
         assert after[key] == before[key], key
 
 
+def test_config_dspikes_changes_only_dendrites_with_that_type():
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    na1, na2, ca = (Dendrite(name, cm_abs=50*pF, gl_abs=2.5*nS) for name in ('na1', 'na2', 'ca'))
+    for dend in (na1, na2):
+        dend.dspikes('Na', g_rise=30*nS, g_fall=15*nS)
+    ca.dspikes('Ca', g_rise=5*nS, g_fall=5*nS, threshold=-20*mV)
+    model = NeuronModel([(soma, na1, 15*nS), (soma, na2, 15*nS), (soma, ca, 15*nS)],
+                        v_rest=-60*mV)
+    model.config_dspikes('Na', threshold=-35*mV)
+    p = model.parameters
+    assert p['Vth_Na_na1'] == p['Vth_Na_na2'] == -35*mV
+    assert p['Vth_Ca_ca'] == -20*mV
+
+
 def test_events_and_actions():
     m = two_comp(dspikes=True)
     assert m.event_names == ['spike_Na_dend']
@@ -154,6 +193,28 @@ def test_make_neurongroup_without_init_rest():
 def test_make_neurongroup_registers_dspike_events():
     g = two_comp(dspikes=True).make_neurongroup(1)
     assert 'spike_Na_dend' in g.events
+
+
+def test_init_events_false_leaves_the_dspike_actions_to_the_user():
+    """Without init_events, dSpike events fire but open no conductance. Adding
+    the actions by hand gives the same model as the default."""
+    traces = {}
+    for setup in ('default', 'no actions', 'actions by hand'):
+        b.start_scope()
+        model = two_comp(dspikes=True)
+        g = model.make_neurongroup(1, init_events=(setup == 'default'))
+        if setup == 'actions by hand':
+            for event, action in model.event_actions.items():
+                g.run_on_event(event, action)
+        M = b.StateMonitor(g, 'g_rise_Na_dend', record=0)
+        E = b.EventMonitor(g, 'spike_Na_dend')
+        g.I_ext_dend = 3*nA
+        b.Network(g, M, E).run(20*ms)
+        assert E.num_events > 0, setup
+        traces[setup] = M.g_rise_Na_dend[0][:]
+    assert np.max(traces['no actions']) == 0
+    assert np.max(traces['default']) > 0
+    np.testing.assert_array_equal(traces['actions by hand'], traces['default'])
 
 
 def test_make_neurongroup_show_prints(capsys):
@@ -214,6 +275,20 @@ def test_second_reset_accepts_refractory_one_step_longer(refractory, extra):
     group = two_comp().make_neurongroup(1, **{**SECOND_RESET, 'refractory': refractory},
                                         **extra)
     b.Network(group).run(1*ms)
+
+
+def test_second_reset_uses_the_dt_of_a_given_clock():
+    clock = b.Clock(dt=0.05*ms)       # 0.85 ms is 17 steps, one more than spike_width
+    group = two_comp().make_neurongroup(1, **{**SECOND_RESET, 'refractory': 0.85*ms},
+                                        clock=clock)
+    b.Network(group).run(1*ms)
+
+
+def test_second_reset_parameter_name_is_reserved():
+    model = two_comp()
+    model.add_params({'spike_width_second_reset': 1*ms})
+    with pytest.raises(ValueError, match='reserved'):
+        model.make_neurongroup(1, **SECOND_RESET)
 
 
 # --------------------------------------------------------------------------- #

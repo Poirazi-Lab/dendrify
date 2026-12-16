@@ -63,6 +63,15 @@ def test_make_neurongroup_sets_resting_potential():
     assert all(g.V == -65*mV)
 
 
+def test_explicit_value_overrides_derived_with_warning(caplog):
+    import logging
+    m = point()
+    m.add_params({'EL': -50*mV})           # v_rest gives EL = -65 mV
+    with caplog.at_level(logging.WARNING):
+        m.make_neurongroup(1, method='euler')
+    assert "'EL'" in caplog.text and 'overrides' in caplog.text
+
+
 def test_replace_equations_covers_model_and_added_equations(caplog):
     import logging
     m = point('cadex')
