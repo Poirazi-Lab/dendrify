@@ -215,6 +215,20 @@ def test_duplicate_dspike_raises():
         d.dspikes('Na', g_rise=1*nS, g_fall=1*nS)
 
 
+@pytest.mark.parametrize('bad, name', [({'duration_rise': 1*mV}, 'duration_rise'),
+                                       ({'refractory': 5*nS}, 'refractory'),
+                                       ({'reversal_fall': 5*ms}, 'reversal_fall'),
+                                       ({'g_fall': 5*mV}, 'g_fall')])
+def test_dspikes_with_a_bad_argument_changes_nothing(bad, name):
+    d = comp(Dendrite, name='dend')
+    before = (d.equations, d.events, d._event_actions, d.parameters)
+    with pytest.raises(ValueError, match=f"'{name}'"):
+        d.dspikes('Na', **{'g_rise': 30*nS, 'g_fall': 15*nS, **bad})
+    assert (d.equations, d.events, d._event_actions, d.parameters) == before
+    d.dspikes('Na', g_rise=30*nS, g_fall=15*nS)        # the corrected call works
+    assert d.event_names == ['spike_Na_dend']
+
+
 def test_invalid_reversal_name_raises():
     with pytest.raises(ValueError):
         comp(Dendrite, name='dend').dspikes('Na', reversal_rise='E_Xx')

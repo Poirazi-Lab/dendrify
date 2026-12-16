@@ -104,9 +104,9 @@ def test_connect_rejects_non_conductance_types():
 def test_invalid_time_and_reversal_types():
     d = Dendrite('d')
     with pytest.raises(ValueError):
-        d._time_param(5)
+        d._time_param(5, 'duration_rise')
     with pytest.raises(ValueError):
-        d._ionic_param(5)
+        d._ionic_param(5, 'reversal_rise')
 
 
 # --------------------------------------------------------------------------- #

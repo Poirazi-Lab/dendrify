@@ -997,22 +997,38 @@ class Dendrite(Compartment):
         event_id = f"{name}_{comp}"
         event_name = f"spike_{event_id}"
 
-        if self._events:
-            # Check if this event already exists
-            if event_name in self._events:
-                raise DuplicateEquationsError(
-                    f"The equations for '{event_name}' have already been "
-                    f"added to '{self.name}'. \nPlease use a different "
-                    f"[name] when adding multiple dSpike mechanisms to "
-                    " a single compartment. \nYou might"
-                    " also see this error if you are using Jupyter/iPython "
-                    "which store variable values in \nmemory. Try cleaning all "
-                    "variables or restart the kernel before running your "
-                    "code. If this \nproblem persists, please report it "
-                    "by creating a new issue here: \n"
-                    "https://github.com/Poirazi-Lab/dendrify/issues."
-                )
-        else:
+        # Check if this event already exists
+        if self._events and event_name in self._events:
+            raise DuplicateEquationsError(
+                f"The equations for '{event_name}' have already been "
+                f"added to '{self.name}'. \nPlease use a different "
+                f"[name] when adding multiple dSpike mechanisms to "
+                " a single compartment. \nYou might"
+                " also see this error if you are using Jupyter/iPython "
+                "which store variable values in \nmemory. Try cleaning all "
+                "variables or restart the kernel before running your "
+                "code. If this \nproblem persists, please report it "
+                "by creating a new issue here: \n"
+                "https://github.com/Poirazi-Lab/dendrify/issues."
+            )
+
+        # Check every argument before the compartment changes, so that a call
+        # that fails leaves it as it was.
+        check_units(threshold, volt, 'threshold')
+        check_units(g_rise, siemens, 'g_rise')
+        check_units(g_fall, siemens, 'g_fall')
+        params = [
+            threshold,
+            g_rise,
+            g_fall,
+            self._ionic_param(reversal_rise, 'reversal_rise'),
+            self._ionic_param(reversal_fall, 'reversal_fall'),
+            self._time_param(duration_rise, 'duration_rise'),
+            self._time_param(duration_fall, 'duration_fall'),
+            self._time_param(offset_fall, 'offset_fall'),
+            self._time_param(refractory, 'refractory')]
+
+        if not self._events:
             self._events = {}
 
         dspike_currents = f"I_rise_{event_id} + I_fall_{event_id}"
@@ -1084,20 +1100,6 @@ class Dendrite(Compartment):
         if not self._dspike_params:
             self._dspike_params = {}
 
-        check_units(threshold, volt, 'threshold')
-        check_units(g_rise, siemens, 'g_rise')
-        check_units(g_fall, siemens, 'g_fall')
-        params = [
-            threshold,
-            g_rise,
-            g_fall,
-            self._ionic_param(reversal_rise),
-            self._ionic_param(reversal_fall),
-            self._time_param(duration_rise),
-            self._time_param(duration_fall),
-            self._time_param(offset_fall),
-            self._time_param(refractory)]
-
         variables = [
             f"Vth_{event_id}",
             f"g_rise_max_{event_id}",
@@ -1113,12 +1115,13 @@ class Dendrite(Compartment):
         self._dspike_params[event_id] = d
 
     def _time_param(self,
-                    param: Union[Quantity, None]
+                    param: Union[Quantity, None],
+                    name: str
                     ) -> Union[Quantity, None]:
         if param is None:
             return None
         if isinstance(param, Quantity):
-            check_units(param, second, 'time parameter')
+            check_units(param, second, name)
             return param
         raise ValueError(
             f"Please provide a valid time parameter for '{self.name}'."
@@ -1126,13 +1129,14 @@ class Dendrite(Compartment):
 
     def _ionic_param(self,
                      param: Union[str, Quantity, None],
+                     name: str
                      ) -> Union[Quantity, None]:
         default_params = EphysProperties.DEFAULT_PARAMS
         valid_params = {k: v for k, v in default_params.items() if k[0] == 'E'}
         if param is None:
             return None
         if isinstance(param, Quantity):
-            check_units(param, volt, 'reversal potential')
+            check_units(param, volt, name)
             return param
         if isinstance(param, str):
             try:

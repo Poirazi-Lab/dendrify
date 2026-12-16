@@ -369,12 +369,12 @@ class NeuronModel:
                 if event_id in comp._dspike_params:
                     check_units(threshold, volt, 'threshold')
                     d = {f"Vth_{event_id}": threshold,
-                        f"duration_rise_{event_id}": comp._time_param(duration_rise),
-                        f"duration_fall_{event_id}": comp._time_param(duration_fall),
-                        f"E_rise_{event_name}": comp._ionic_param(reversal_rise),
-                        f"E_fall_{event_name}": comp._ionic_param(reversal_fall),
-                        f"offset_fall_{event_id}": comp._time_param(offset_fall),
-                        f"refractory_{event_id}": comp._time_param(refractory)}
+                        f"duration_rise_{event_id}": comp._time_param(duration_rise, 'duration_rise'),
+                        f"duration_fall_{event_id}": comp._time_param(duration_fall, 'duration_fall'),
+                        f"E_rise_{event_name}": comp._ionic_param(reversal_rise, 'reversal_rise'),
+                        f"E_fall_{event_name}": comp._ionic_param(reversal_fall, 'reversal_fall'),
+                        f"offset_fall_{event_id}": comp._time_param(offset_fall, 'offset_fall'),
+                        f"refractory_{event_id}": comp._time_param(refractory, 'refractory')}
                     # Only the arguments that were given change; the others
                     # keep their current values.
                     comp._dspike_params[event_id].update(
