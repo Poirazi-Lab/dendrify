@@ -11,7 +11,8 @@ Two details keep the logo sharp on 1x screens (external monitors):
   would blur the letters if they were part of it.
 * The letters are hinted for the desktop width (TARGET_W CSS px, set in custom.css): the straight edges of
   the stems, the baseline, the x-height and the crossbars sit on whole pixels, and every stem is 9 px wide.
-  Each edge moves by less than half a pixel; the curves stay as traced.
+  Each edge moves by less than half a pixel. Points near an edge move with it, and the control points of a
+  curve move with its end points, so the curves stay smooth where they meet the hinted edges.
 
 The constants below (the stems that frame the code, the viewBox) belong to the current logo. Check them if
 the logo is redrawn.
@@ -61,11 +62,22 @@ def snap_stems(edges, origin):
     return out
 
 
-def snap(v, table, reach=4):
-    """Put a point near a straight edge exactly on that edge's pixel line (potrace leaves straight edges
-    slightly wavy, which a 1x screen shows as grey fringes)."""
+def snap(v, table, along, reach=4, on_edge=1):
+    """The shift of an outline point at v (one axis). A point within reach of a straight edge moves with
+    that edge. A point on the edge (within on_edge, where the outline runs along it) goes exactly onto the
+    edge's pixel line, because potrace leaves straight edges slightly wavy, which a 1x screen shows as grey
+    fringes."""
     e, dv = min(table, key=lambda t: abs(t[0] - v))
-    return e + dv if abs(e - v) <= reach else v
+    if abs(e - v) > reach:
+        return 0.0
+    return e + dv - v if along and abs(e - v) <= on_edge else dv
+
+
+def hint(p, xsnap, ysnap, *directions):
+    """The shift of an outline point p, given the directions of the outline at p (two at a corner)."""
+    def along(axis):   # the outline runs within 15 degrees of the edges of this axis
+        return any(abs(d[1 - axis]) > np.cos(np.radians(15)) * np.hypot(*d) > 0 for d in directions)
+    return np.array([snap(p[0], xsnap, along(0)), snap(p[1], ysnap, along(1))])
 
 
 def main(logo):
@@ -91,16 +103,29 @@ def main(logo):
 
     xsnap = snap_stems(straight_edges(black, 1), VB[0])
     ysnap = snap_edges(straight_edges(black, 0), VB[1])
-    pt = lambda p: f'{snap(p.x, xsnap):.2f},{snap(p.y, ysnap):.2f}'
     paths = potrace.Bitmap(~black).trace(   # potracer traces the False pixels
         turdsize=20, turnpolicy=potrace.POTRACE_TURNPOLICY_MINORITY, alphamax=1.0,
         opticurve=True, opttolerance=0.2)
+    xy = lambda q: np.array([q.x, q.y])
+    pt = lambda p: f'{p[0]:.2f},{p[1]:.2f}'
     d = []
     for curve in paths:
-        d.append('M' + pt(curve.start_point))
-        for s in curve.segments:
-            d.append('L' + pt(s.c) + 'L' + pt(s.end_point) if s.is_corner
-                     else 'C' + pt(s.c1) + ' ' + pt(s.c2) + ' ' + pt(s.end_point))
+        # Hint the points on the outline; the control points of a curve move with its end points, so the
+        # outline stays smooth where curves join.
+        ends = [xy(s.end_point) for s in curve.segments]   # the last end is the start point
+        assert np.allclose(ends[-1], xy(curve.start_point))
+        shifts = [hint(e, xsnap, ysnap, e - xy(s.c if s.is_corner else s.c2))
+                  for e, s in zip(ends, curve.segments)]
+        d.append('M' + pt(ends[-1] + shifts[-1]))
+        for k, s in enumerate(curve.segments):
+            prev, before = ends[k - 1], shifts[k - 1]
+            if s.is_corner:
+                c = xy(s.c)
+                corner = c + hint(c, xsnap, ysnap, c - prev, ends[k] - c)
+                d.append('L' + pt(corner) + 'L' + pt(ends[k] + shifts[k]))
+            else:
+                c1, c2 = xy(s.c1) + before, xy(s.c2) + shifts[k]
+                d.append('C' + pt(c1) + ' ' + pt(c2) + ' ' + pt(ends[k] + shifts[k]))
         d.append('Z')
     letters = ''.join(d)
 
