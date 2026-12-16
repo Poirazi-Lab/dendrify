@@ -170,6 +170,16 @@ def test_config_dspikes_changes_only_dendrites_with_that_type():
     assert p['Vth_Ca_ca'] == -20*mV
 
 
+@pytest.mark.parametrize('dspikes, available', [(True, 'Na'), (False, 'none')])
+def test_config_dspikes_with_an_unknown_name_raises(dspikes, available):
+    model = two_comp(dspikes=dspikes)
+    before = dict(model.parameters)
+    with pytest.raises(ValueError,
+                       match=rf"^Unknown dSpike name 'Nq'\. Available names: {available}\.$"):
+        model.config_dspikes('Nq', threshold=-30*mV)
+    assert model.parameters.keys() == before.keys()
+
+
 def test_events_and_actions():
     m = two_comp(dspikes=True)
     assert m.event_names == ['spike_Na_dend']

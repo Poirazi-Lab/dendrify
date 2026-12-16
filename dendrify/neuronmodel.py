@@ -363,6 +363,19 @@ class NeuronModel:
             :meth:`.Dendrite.dspikes`).
         """
 
+        # dSpike names in this model (event ids are '<name>_<compartment>')
+        names = []
+        for comp in self._compartments:
+            if isinstance(comp, Dendrite) and comp._dspike_params:
+                for event_id in comp._dspike_params:
+                    name = event_id[:-len(comp.name) - 1]
+                    if name not in names:
+                        names.append(name)
+        if event_name not in names:
+            raise ValueError(
+                f"Unknown dSpike name '{event_name}'. Available names: "
+                f"{', '.join(names) or 'none'}.")
+
         for comp in self._compartments:
             if isinstance(comp, Dendrite) and comp._dspike_params:
                 event_id = f"{event_name}_{comp.name}"

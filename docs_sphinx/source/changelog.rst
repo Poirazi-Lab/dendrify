@@ -30,6 +30,8 @@ slightly different results. See the :doc:`migration guide <migration>` for the d
         values. Values given to ``NeuronModel`` replace those of the
         compartments only when you actually set them.
       - ``config_dspikes`` changes only the parameters you pass to it.
+      - ``config_dspikes`` raises an error for a dSpike name that no dendrite
+        has. Before, it did nothing.
       - Common mistakes, such as a misspelled model name, give a clear error
         message instead of an unexpected result.
       - A model with noise prints a warning when it uses the ``'rk4'`` method,
