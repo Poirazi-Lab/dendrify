@@ -65,6 +65,8 @@ slightly different results. See the :doc:`migration guide <migration>` for the d
       - The tests run automatically against the latest Brian 2 release, and a
         new version is published on PyPI only if they pass.
       - Dendrify is now packaged with ``pyproject.toml``.
+      - Dendrify needs Python 3.12 or newer and Brian 2 version 2.10.1 or newer,
+        the oldest combination that passes all tests.
 
       |br|
 

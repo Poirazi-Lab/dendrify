@@ -7,9 +7,10 @@ The easiest way to install it is through ``pip``, using the command::
   pip install dendrify
 
 This command will automatically install the latest version of Brian 2 and other
-optional dependencies (recommended for most users). Dendrify is tested with the
-latest release of Brian 2, which requires Python 3.13 or newer. If you prefer to install
-Dendrify without any of its dependencies, you can use the command::
+optional dependencies (recommended for most users). Dendrify needs Python 3.12 or
+newer and Brian 2 version 2.10.1 or newer. With an older Python, pip installs
+Dendrify 2.2 instead. If you prefer to install Dendrify without any of its
+dependencies, you can use the command::
 
   pip install dendrify --no-deps
 

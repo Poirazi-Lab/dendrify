@@ -9,8 +9,8 @@ description = "A package for adding dendrites to SNNs"
 readme = { file = "README.rst", content-type = "text/x-rst" }
 authors = [{ name = "Michalis Pagkalos", email = "mpagkalos93@gmail.com" }]
 license-files = ["LICENSE"]
-requires-python = ">=3.9"
-dependencies = ["brian2", "matplotlib", "networkx"]
+requires-python = ">=3.12"
+dependencies = ["brian2>=2.10.1", "matplotlib", "networkx"]
 keywords = ["python", "brian2", "dendrites", "SNNs", "network models"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",

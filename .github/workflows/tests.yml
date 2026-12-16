@@ -14,8 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.13 is the minimum the latest Brian2 requires; 3.x is the newest Python.
-        python-version: ["3.13", "3.x"]
+        # 3.12 runs the oldest supported Brian2 (2.10.1); 3.13 the oldest Python of
+        # the latest Brian2; 3.x the newest Python.
+        python-version: ["3.12", "3.13", "3.x"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
