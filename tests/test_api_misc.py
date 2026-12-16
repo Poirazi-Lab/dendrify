@@ -1,6 +1,7 @@
 """Remaining public API: printing, accessors, warning paths and customisation."""
 import logging
 
+import brian2 as b
 import numpy as np
 import pytest
 from brian2.units import cm, mV, ms, nS, pF, uF, um, uS
@@ -41,6 +42,29 @@ def test_same_value_compares_units_and_plain_values():
     assert not same_value(-70*mV, -0.07)       # unit missing
     assert same_value('E_Na', 'E_Na')          # not quantities: compared with ==
     assert not same_value('E_Na', 'E_K')
+
+
+def test_synapse_values_can_be_given_later_with_add_params():
+    """The Dendrify 101 tutorial adds synapses without g and t_decay to show
+    their equations; add_params gives the values later."""
+    traces = []
+    for later in (False, True):
+        b.start_scope()
+        soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+        dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+        if later:
+            dend.synapse('AMPA', tag='x')
+            assert not {'g_AMPA_x_dend', 't_AMPA_decay_x_dend'} & dend.parameters.keys()
+            dend.add_params({'g_AMPA_x_dend': 1*nS, 't_AMPA_decay_x_dend': 5*ms})
+        else:
+            dend.synapse('AMPA', tag='x', g=1*nS, t_decay=5*ms)
+        g = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV).make_neurongroup(1)
+        M = b.StateMonitor(g, 'V_dend', record=0)
+        g.s_AMPA_x_dend = 1
+        b.Network(g, M).run(10*ms)
+        traces.append(M.V_dend[0][:])
+    assert np.max(traces[0]) > -60*mV
+    np.testing.assert_array_equal(traces[1], traces[0])
 
 
 def test_add_params_twice_merges_the_values():

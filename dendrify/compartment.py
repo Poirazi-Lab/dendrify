@@ -479,13 +479,17 @@ class Compartment:
             own names and reversal potential ``E_GABA_A``) and ``'GABA_B'``.
         tag : str
             A unique name to distinguish synapses of the same type.
-        g : :class:`~brian2.units.fundamentalunits.Quantity`
+        g : :class:`~brian2.units.fundamentalunits.Quantity`, optional
             Synaptic conductance. It is the peak conductance after one spike
-            only for an instant rise, or with ``scale_g=True``.
+            only for an instant rise, or with ``scale_g=True``. If omitted,
+            give it later with :meth:`add_params`, under the name in the
+            equations (e.g. ``g_AMPA_x_dend``).
         t_rise : :class:`~brian2.units.fundamentalunits.Quantity`, optional
             Rise time constant (required for ``'GABA_B'``).
-        t_decay : :class:`~brian2.units.fundamentalunits.Quantity`
-            Decay time constant (the fast decay for ``'GABA_B'``).
+        t_decay : :class:`~brian2.units.fundamentalunits.Quantity`, optional
+            Decay time constant (the fast decay for ``'GABA_B'``, where it is
+            required). If omitted, give it later with :meth:`add_params`
+            (e.g. ``t_AMPA_decay_x_dend``).
         scale_g : bool, optional
             Scale the conductance so that its peak after one spike equals
             ``g``, when the synapse has rise kinetics, by default ``False``.
