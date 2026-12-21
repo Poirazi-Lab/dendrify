@@ -74,7 +74,7 @@ templates_path = ['_templates']
 html_static_path = ['_static']
 html_favicon = '_static/favicon.svg'   # the branched d of the logo, in the indigo accent
 html_css_files = ['custom-nbsphinx.css', 'custom.css']
-html_js_files = ['nav-pill.js', 'theme-toggle.js']
+html_js_files = ['nav-pill.js', 'theme-toggle.js', 'sidebar.js']
 # The top-bar links are the sections of the sidebar (the toctree captions in
 # index.rst), each opening the first page of its section.
 html_theme_options = {

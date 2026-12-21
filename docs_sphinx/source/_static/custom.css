@@ -76,11 +76,23 @@ html { scrollbar-gutter: stable; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 
-/* Left sidebar: only the section of the current page; the top bar leads to the others. Pages in no
-   section (search) keep the full list. */
-.globaltoc:has(> ul.current) > ul:not(.current),
-.globaltoc:has(> ul.current) > p.caption:not(:has(+ ul.current)) { display: none; }
-.globaltoc > p.caption:has(+ ul.current) { border-top: 0; padding-top: 0; margin-top: 0; }
+/* Left sidebar: every section, with the section of the current page in full contrast (its caption in the
+   accent colour) and the other sections faint (full contrast again on hover). Pages in no section (search)
+   show every section in full contrast. */
+.globaltoc:has(> ul.current) > ul:not(.current) :is(a:not(:hover), button),
+.globaltoc:has(> ul.current) > p.caption:not(:has(+ ul.current)) { color: var(--gray-10); }
+.globaltoc > p.caption:has(+ ul.current) { color: var(--accent-11); }
+/* A thin accent line left of the section of the current page (placed by sidebar.js). */
+.globaltoc { position: relative; }
+.globaltoc .section-line { position: absolute; left: -12px; width: 2px; border-radius: 1px;
+  background: var(--accent-9); pointer-events: none; }
+/* The scrollbar of the sidebar shows while the pointer is over it. A click in the sidebar leaves it in the
+   picture of the old page that fades out, so it is hidden when the page is left (sidebar.js). */
+.sy-lside.leaving .sy-scrollbar::-webkit-scrollbar-thumb { background-color: transparent; }
+.globaltoc .caption { border-top: 0; }
+/* Section captions link to the first page of their section, like the top bar (sidebar.js). */
+.globaltoc .caption a { color: inherit; text-decoration: none; }
+.globaltoc .caption a:hover { color: var(--sy-c-link-hover); }
 /* Tutorials: the three tutorials straight under the caption, without the Overview entry that holds them
    (the Tutorials link in the top bar leads to the overview). */
 .globaltoc li.toctree-l1:has(> ul a[href*="Dendrify_"]) { margin: 0; }
