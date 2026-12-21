@@ -820,16 +820,15 @@ class Dendrite(Compartment):
     mechanisms, and any currents (synaptic, dendritic, ionic, noise) passing
     through it.
 
+    A dendrite is by default passive. Its active behaviour comes from dendritic
+    spikes, added with :meth:`dspikes`.
+
     Parameters
     ----------
     name : str
         A unique name used to tag compartment-specific equations and parameters.
         It is also used to distinguish the various compartments belonging to the
         same :class:`.NeuronModel`.
-    model : str, optional
-        A keyword for accessing Dendrify's library models. Dendritic compartments
-        are by default set to ``'passive'``. Available options: ``'passive'``,
-        ``'leakyIF'``, ``'adaptiveIF'``, ``'adex'``, ``'cadex'``, ``'cadIF'``.
     length : ~brian2.units.fundamentalunits.Quantity, optional
         A compartment's length.
     diameter : ~brian2.units.fundamentalunits.Quantity, optional
@@ -877,6 +876,13 @@ class Dendrite(Compartment):
         scale_factor: Optional[float] = 1.0,
         spine_factor: Optional[float] = 1.0
     ):
+        # A dendrite accepts only the passive model; 'model' stays only so that
+        # scripts that pass model='passive' keep working.
+        if model != 'passive':
+            raise ValueError(
+                f"Dendrites cannot accept somatic models ('{model}' was given "
+                f"for '{name}'). To make a dendrite spike, use dspikes()."
+            )
         super().__init__(
             name=name,
             model=model,

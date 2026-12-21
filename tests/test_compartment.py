@@ -251,27 +251,42 @@ def test_add_params():
     assert c.parameters['foo_soma'] == 3*mV
 
 
-def test_cadif_in_several_compartments():
+def test_cadif_soma_in_a_compartmental_model():
+    """cadIF names carry the compartment suffix, so they cannot clash with
+    the names of other compartments."""
     import brian2 as b
     from dendrify import NeuronModel
     soma = Soma('soma', model='cadIF', cm_abs=150*pF, gl_abs=15*nS)
-    dend = Dendrite('dend', model='cadIF', cm_abs=50*pF, gl_abs=5*nS)
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=5*nS)
     assert soma.parameters['gamma_A_soma'] == 1/mV      # default steepness
     m = NeuronModel([(soma, dend, 10*nS)], v_rest=-65*mV)
-    m.add_params({f'{k}_{c}': v for c in ('soma', 'dend') for k, v in
-                  {'EA': -70*mV, 'gAmax': 1*nS, 'tauA': 100*ms}.items()})
+    m.add_params({'EA_soma': -70*mV, 'gAmax_soma': 1*nS, 'tauA_soma': 100*ms})
     g = m.make_neurongroup(1, method='euler')
     b.Network(g).run(1*ms)
 
 
-def test_cadex_in_several_compartments():
+def test_cadex_soma_in_a_compartmental_model():
     import brian2 as b
     from dendrify import NeuronModel
     soma = Soma('soma', model='cadex', cm_abs=200*pF, gl_abs=10*nS)
-    dend = Dendrite('dend', model='cadex', cm_abs=50*pF, gl_abs=2.5*nS)
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
     m = NeuronModel([(soma, dend, 10*nS)], v_rest=-70*mV)
-    m.add_params({f'{k}_{c}': v for c in ('soma', 'dend') for k, v in
+    m.add_params({f'{k}_soma': v for k, v in
                   {'Vth': -50*mV, 'DeltaT': 2*mV, 'tauA': 200*ms, 'gAmax': 10*nS,
                    'DeltaA': 5*mV, 'EA': -70*mV, 'VA': -40*mV}.items()})
     g = m.make_neurongroup(1, method='euler')
     b.Network(g).run(1*ms)
+
+
+@pytest.mark.parametrize('model', [m for m in MEMBRANE_MODELS if m != 'passive'])
+def test_dendrite_rejects_somatic_models(model):
+    with pytest.raises(ValueError, match="Dendrites cannot accept somatic models"):
+        Dendrite('dend', model=model)
+    with pytest.raises(ValueError, match=f"'{model}' was given for 'dend'"):
+        Dendrite('dend', model)                     # also when given by position
+
+
+def test_dendrite_accepts_model_passive():
+    explicit = Dendrite('dend', model='passive', cm_abs=50*pF, gl_abs=2.5*nS)
+    default = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    assert explicit.equations == default.equations

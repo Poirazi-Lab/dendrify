@@ -2,8 +2,8 @@
 # In `library`, {0} is the compartment suffix and {1} the synapse tag;
 # `library_point` holds the same models for point neurons (no suffix).
 
-# Membrane models that can be passed as `model=` to Compartment/Soma/Dendrite
-# and PointNeuronModel.
+# Membrane models that can be passed as `model=` to Compartment/Soma and
+# PointNeuronModel (a Dendrite accepts only 'passive').
 MEMBRANE_MODELS = ('adex', 'adaptiveIF', 'cadex', 'cadIF', 'leakyIF', 'passive')
 
 # Synaptic channels accepted by `synapse()`.

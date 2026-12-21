@@ -5,8 +5,8 @@ This page lists the equations behind every Dendrify model and mechanism.
 
 * **Model keywords.** Each membrane model is selected with the keyword shown in
   its heading, e.g. ``Soma('soma', model='adex')`` or
-  ``PointNeuronModel(model='cadIF')``. Every model can be used in any
-  compartment.
+  ``PointNeuronModel(model='cadIF')``. Dendrites are by default passive. Their
+  active behaviour comes from dSpikes.
 * **Variable names.** The equations are written for a point neuron. In a
   compartmental model, every variable and parameter also carries the name of
   its compartment as a suffix (``V_soma``, ``gA_dend``). Synapses and dSpikes add
@@ -53,8 +53,8 @@ Leaky membrane (``'passive'``)
      - total current (see above)
 
 ``C``, ``gL`` and ``EL`` are calculated from the arguments of the compartment
-(e.g. ``cm_abs``, ``gl_abs``, ``v_rest``). ``'passive'`` is the default model of
-a :class:`.Dendrite`.
+(e.g. ``cm_abs``, ``gl_abs``, ``v_rest``). ``'passive'`` is the model of every
+:class:`.Dendrite`.
 
 .. _somatic_models:
 

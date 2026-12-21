@@ -39,6 +39,8 @@ Improvements and bug fixes
 - The second reset runs inside the NeuronGroup, so ``make_neurongroup`` returns
   only the group. It works in C++ standalone mode and checks that the
   refractory period exceeds the spike width.
+- Dendrites are by default passive, so their active behaviour comes only from
+  dSpikes. Somatic models such as ``'adex'`` raise an error in a dendrite.
 - In compartmental models, the variables and parameters of ``'cadIF'`` carry
   the compartment name, like those of every other model. The new parameter
   ``gamma_A`` sets the steepness of its subthreshold adaptation (default 1/mV,
