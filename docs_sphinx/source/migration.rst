@@ -2,8 +2,9 @@ Migrate from Dendrify 2
 =======================
 
 Most scripts written for Dendrify 2 run unchanged in Dendrify 3. This page lists
-the cases that need a small change and the cases in which the results might
-differ. For everything else that is new, see the :doc:`release notes <changelog>`.
+the cases that need a small change and the few cases in which the results
+might differ. For everything else that is new, see the
+:doc:`release notes <changelog>`.
 
 Before you upgrade
 ------------------
@@ -134,18 +135,22 @@ what you meant. Dendrify 3 raises an error for each.
     model.config_dspikes('na', threshold=-35*mV)   # the dSpike is called 'Na'
     soma.connect(dend, g='half_cylinder')          # use 'half_cylinders'
 
-Results that might change
--------------------------
+Results that might be affected
+------------------------------
+The cases below are bug fixes, and each applies only to specific models. Models
+not listed here give the same results as in Dendrify 2.
+
 * **Models with dendritic spikes.** Two bug fixes shift dendritic and somatic
   spike times slightly. The fall phase of a dSpike lasted one time step too long
   and started one step too early, and in some edge cases a dSpike could restart
   while it was still active.
-* **dSpikes in a model whose time step changed.** Dendrify 2 converted dSpike
-  durations to time steps with the ``dt`` in effect when you called ``dspikes``
-  or ``config_dspikes``. A model that then ran with another ``dt``, set later or
-  given to ``make_neurongroup``, got dSpikes that were too short or too long.
-  Dendrify 3 keeps the durations at any ``dt``, so such models can give quite
-  different results.
+* **dSpikes in a model whose time step changed.** This applies only if you
+  changed ``dt`` after setting up the dSpikes, e.g. by setting
+  ``defaultclock.dt`` after calling ``dspikes``, or by giving ``dt`` to
+  ``make_neurongroup``. Dendrify 2 then kept their durations in steps of the old
+  ``dt``, so the dSpikes were shorter or longer than you set. Dendrify 3 gives
+  them the durations you set. Scripts that set ``dt`` before building the model
+  or never change it, as in all our examples and tutorials, are not affected.
 * **Recorded dSpike conductances.** A StateMonitor now records them in the time
   step in which they act, one step earlier than in Dendrify 2. The simulation
   itself is unchanged.
@@ -156,5 +161,3 @@ Results that might change
   steps, like dSpike durations. Dendrify 2 rounded it to the nearest step, so
   when ``spike_width`` is not a multiple of ``dt``, the second reset can come one
   step earlier.
-
-All other models give the same results as in Dendrify 2.

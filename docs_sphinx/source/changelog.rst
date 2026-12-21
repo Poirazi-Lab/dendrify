@@ -10,8 +10,8 @@ Important note
 ~~~~~~~~~~~~~~
 Apart from its new features, Dendrify 3.0 brings several improvements and bug
 fixes under the hood. Because of them, some older scripts may need small changes,
-and some models, mostly those with dendritic spikes, may give different results.
-See the :doc:`migration guide <migration>` for the details.
+and some models, mostly those with dendritic spikes, may give slightly different
+results. See the :doc:`migration guide <migration>` for the details.
 
 New features
 ~~~~~~~~~~~~
