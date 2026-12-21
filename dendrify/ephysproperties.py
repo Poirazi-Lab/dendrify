@@ -48,7 +48,7 @@ def update_default_params(params: dict) -> None:
     Parameters
     ----------
     params : dict
-        Parameter names and their new values, e.g. ``{'E_GABA': -70*mV}``.
+        Parameter names and their new values, e.g. ``{'E_GABA_A': -70*mV}``.
     """
     EphysProperties.DEFAULT_PARAMS.update(params)
 
@@ -93,7 +93,6 @@ class EphysProperties:
     DEFAULT_PARAMS = {
         "E_AMPA": 0 * mV,
         "E_NMDA": 0 * mV,
-        "E_GABA": -80 * mV,
         "E_GABA_A": -80 * mV,
         "E_GABA_B": -89 * mV,   # a K+ conductance: same as E_K
         "E_Na": 70 * mV,

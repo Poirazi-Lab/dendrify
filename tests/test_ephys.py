@@ -78,15 +78,15 @@ def test_parameters_without_name_are_unsuffixed():
 
 
 def test_update_default_params_changes_defaults():
-    dendrify.update_default_params({'E_GABA': -70*mV})
-    assert dendrify.default_params()['E_GABA'] == -70*mV
-    assert physical().parameters['E_GABA'] == -70*mV
+    dendrify.update_default_params({'E_GABA_A': -70*mV})
+    assert dendrify.default_params()['E_GABA_A'] == -70*mV
+    assert physical().parameters['E_GABA_A'] == -70*mV
 
 
 def test_default_params_returns_a_copy():
     d = dendrify.default_params()
-    d['E_GABA'] = -1*mV
-    assert EphysProperties.DEFAULT_PARAMS['E_GABA'] == -80*mV
+    d['E_GABA_A'] = -1*mV
+    assert EphysProperties.DEFAULT_PARAMS['E_GABA_A'] == -80*mV
 
 
 def test_zero_resting_potential_is_kept():

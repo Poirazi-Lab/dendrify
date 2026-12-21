@@ -39,6 +39,11 @@ def synapse_template_key(channel, g, t_rise, t_decay, scale_g,
     the synaptic model: ``channel`` (instant rise), ``channel + '_rd'``
     (rise and decay kinetics), or for GABA_B ``'GABA_B'`` (one decay) and
     ``'GABA_B_slow'`` (fast and slow decay)."""
+    if channel == 'GABA':
+        raise ValueError(
+            "The 'GABA' channel is now called 'GABA_A', with the same kinetics. "
+            "Its variables end in _GABA_A_<tag> and its reversal potential is "
+            "E_GABA_A.")
     if channel not in SYNAPTIC_CHANNELS:
         raise ValueError(
             f"Unknown synaptic channel '{channel}'. Available channels: "
@@ -475,8 +480,7 @@ class Compartment:
         ----------
         channel : str
             Synaptic channel type. Available options: ``'AMPA'``, ``'NMDA'``,
-            ``'GABA'``, ``'GABA_A'`` (the same model as ``'GABA'``, with its
-            own names and reversal potential ``E_GABA_A``) and ``'GABA_B'``.
+            ``'GABA_A'`` and ``'GABA_B'``.
         tag : str
             A unique name to distinguish synapses of the same type.
         g : :class:`~brian2.units.fundamentalunits.Quantity`, optional

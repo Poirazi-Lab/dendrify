@@ -121,16 +121,16 @@ def test_compartment_factors_kept_when_model_does_not_set_them():
 
 def test_model_add_params_override_defaults():
     m = two_comp()
-    m.add_params({'E_GABA': -70*mV})
-    assert m.parameters['E_GABA'] == -70*mV
+    m.add_params({'E_GABA_A': -70*mV})
+    assert m.parameters['E_GABA_A'] == -70*mV
 
 
 def test_compartment_add_params_override_defaults():
     soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
-    soma.add_params({'E_GABA': -70*mV})
+    soma.add_params({'E_GABA_A': -70*mV})
     dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
     m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
-    assert m.parameters['E_GABA'] == -70*mV
+    assert m.parameters['E_GABA_A'] == -70*mV
 
 
 # --------------------------------------------------------------------------- #
@@ -349,11 +349,11 @@ def test_shared_name_with_equal_values_is_fine():
 def test_model_add_params_wins_over_compartment_with_warning(caplog):
     import logging
     soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
-    soma.add_params({'E_GABA': -70*mV})
+    soma.add_params({'E_GABA_A': -70*mV})
     dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
     m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
-    m.add_params({'E_GABA': -75*mV})
-    assert m.parameters['E_GABA'] == -75*mV
+    m.add_params({'E_GABA_A': -75*mV})
+    assert m.parameters['E_GABA_A'] == -75*mV
     with caplog.at_level(logging.WARNING):
         m.make_neurongroup(1)
     assert "overriding the value -70. mV from 'soma'" in caplog.text
@@ -362,13 +362,13 @@ def test_model_add_params_wins_over_compartment_with_warning(caplog):
 def test_model_add_params_settles_a_conflict_between_compartments(caplog):
     import logging
     soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
-    soma.add_params({'E_GABA': -70*mV})
+    soma.add_params({'E_GABA_A': -70*mV})
     dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
-    dend.add_params({'E_GABA': -75*mV})
+    dend.add_params({'E_GABA_A': -75*mV})
     m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
-    m.add_params({'E_GABA': -72*mV})
-    assert m.parameters['E_GABA'] == -72*mV
-    assert "E_GABA" in str(m)
+    m.add_params({'E_GABA_A': -72*mV})
+    assert m.parameters['E_GABA_A'] == -72*mV
+    assert "E_GABA_A" in str(m)
     with caplog.at_level(logging.WARNING):
         m.make_neurongroup(1)
     assert ("overriding the values -70. mV from 'soma' and -75. mV from 'dend' "

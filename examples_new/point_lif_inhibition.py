@@ -31,7 +31,7 @@ model = PointNeuronModel(model='leakyIF', cm_abs=281*pF, gl_abs=30*nS,
 
 # external excitatory input
 model.synapse('AMPA', tag='ext', g=2*nS, t_decay=2.5*ms)
-model.synapse('GABA', tag='inh', g=2*nS, t_decay=7.5*ms)  # feedback inhibition
+model.synapse('GABA_A', tag='inh', g=2*nS, t_decay=7.5*ms)  # feedback inhibition
 model.add_params({'Vth': -40.4*mV, 'Vr': -65.6*mV})
 
 # Create a NeuronGroup
@@ -54,7 +54,7 @@ Syn_ext_a.connect(p=0.2)
 Syn_ext_b = b.Synapses(Input, inhibitory, on_pre='s_AMPA_ext += 1')
 Syn_ext_b.connect(p=0)  # initially no connections to inhibitory neurons
 
-Syn_inh = b.Synapses(inhibitory, excitatory, on_pre='s_GABA_inh += 1')
+Syn_inh = b.Synapses(inhibitory, excitatory, on_pre='s_GABA_A_inh += 1')
 Syn_inh.connect(p=0.15)
 
 # Record voltages and spike times

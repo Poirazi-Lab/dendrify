@@ -51,7 +51,7 @@ def test_add_params_and_equations():
     assert 'dz/dt' in m.equations
 
 
-@pytest.mark.parametrize('key,value', [('E_GABA', -70*mV), ('EL', -50*mV)])
+@pytest.mark.parametrize('key,value', [('E_GABA_A', -70*mV), ('EL', -50*mV)])
 def test_add_params_override_defaults(key, value):
     m = point()
     m.add_params({key: value})

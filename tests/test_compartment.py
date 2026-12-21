@@ -70,7 +70,7 @@ def test_synapse_decay_only():
     assert p['w_AMPA_x_soma'] == 1.0
 
 
-@pytest.mark.parametrize('channel', ['AMPA', 'NMDA', 'GABA'])
+@pytest.mark.parametrize('channel', ['AMPA', 'NMDA', 'GABA_A'])
 def test_synapse_rise_and_decay(channel):
     c = comp()
     c.synapse(channel, tag='x', g=1*nS, t_rise=1*ms, t_decay=5*ms)

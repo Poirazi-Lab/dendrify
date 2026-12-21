@@ -1,4 +1,4 @@
-"""GABA_A (an alias of GABA with its own names) and GABA_B (Gerstner et al.
+"""GABA_A (the 'GABA' channel of Dendrify 2, renamed) and GABA_B (Gerstner et al.
 2014, Neuronal Dynamics, Eq. 3.3)."""
 import brian2 as b
 import numpy as np
@@ -10,7 +10,6 @@ from helpers import BACKENDS, assert_quantity_close, on_backend
 
 from dendrify import Dendrite, NeuronModel, PointNeuronModel, Soma
 from dendrify.compartment import gaba_b_kernel, gaba_b_peak
-from dendrify.utils import DuplicateEquationsError
 
 T_RISE, T_FAST, T_SLOW = 40*ms, 200*ms, 750*ms
 
@@ -179,7 +178,7 @@ def test_gaba_b_invalid_arguments_raise(kwargs, message):
         soma().synapse('GABA_B', tag='x', g=1*nS, **kwargs)
 
 
-@pytest.mark.parametrize('channel', ['AMPA', 'NMDA', 'GABA', 'GABA_A'])
+@pytest.mark.parametrize('channel', ['AMPA', 'NMDA', 'GABA_A'])
 def test_slow_decay_arguments_only_for_gaba_b(channel):
     with pytest.raises(ValueError, match="only available for the 'GABA_B'"):
         soma().synapse(channel, tag='x', g=1*nS, t_decay=5*ms,
@@ -187,32 +186,45 @@ def test_slow_decay_arguments_only_for_gaba_b(channel):
 
 
 # --------------------------------------------------------------------------- #
-# GABA_A alias
+# GABA_A (the 'GABA' channel of Dendrify 2, renamed)
 # --------------------------------------------------------------------------- #
+# The equations of Dendrify 2's 'GABA' channel (instant rise; rise and decay),
+# with GABA renamed to GABA_A: the kinetics must stay exactly these.
+GABA_2X = {
+    'decay': ('I_GABA_{1}_{0} = g_GABA_{1}_{0} * (E_GABA-V_{0}) * s_GABA_{1}_{0} * w_GABA_{1}_{0}  :amp\n'
+           'ds_GABA_{1}_{0}/dt = -s_GABA_{1}_{0} / t_GABA_decay_{1}_{0}  :1'),
+    'rise_decay': ('I_GABA_{1}_{0} = g_GABA_{1}_{0} * (E_GABA-V_{0}) * x_GABA_{1}_{0} * w_GABA_{1}_{0}  :amp\n'
+           'dx_GABA_{1}_{0}/dt = (-x_GABA_{1}_{0}/t_GABA_decay_{1}_{0}) + s_GABA_{1}_{0}/ms  :1\n'
+           'ds_GABA_{1}_{0}/dt = -s_GABA_{1}_{0} / t_GABA_rise_{1}_{0}  :1'),
+}
+
+
 @pytest.mark.parametrize('t_rise', [None, 1*ms])
-def test_gaba_a_is_gaba_with_own_names(t_rise):
-    a, g = soma(), soma()
-    a.synapse('GABA_A', tag='x', g=1*nS, t_rise=t_rise, t_decay=5*ms)
-    g.synapse('GABA', tag='x', g=1*nS, t_rise=t_rise, t_decay=5*ms)
-    assert a.equations == g.equations.replace('GABA', 'GABA_A')
-    assert a.parameters['E_GABA_A'] == -80*mV
+def test_gaba_a_has_the_kinetics_of_dendrify_2_gaba(t_rise):
+    s = soma()
+    s.synapse('GABA_A', tag='x', g=1*nS, t_rise=t_rise, t_decay=5*ms)
+    expected = GABA_2X['decay' if t_rise is None else 'rise_decay'].replace('GABA', 'GABA_A').format('soma', 'x')
+    assert expected in s.equations
+    assert s.parameters['E_GABA_A'] == -80*mV
+    assert 'E_GABA' not in s.parameters
+
+
+@pytest.mark.parametrize('holder', ['compartment', 'point'])
+def test_plain_gaba_raises_and_points_to_gaba_a(holder):
+    h = soma() if holder == 'compartment' else PointNeuronModel(
+        'passive', cm_abs=100*pF, gl_abs=5*nS, v_rest=-70*mV)
+    with pytest.raises(ValueError, match="'GABA' channel is now called 'GABA_A'"):
+        h.synapse('GABA', tag='x', g=1*nS, t_decay=5*ms)
 
 
 def test_gaba_a_current_uses_e_gaba_a():
     m = PointNeuronModel('passive', cm_abs=100*pF, gl_abs=5*nS, v_rest=-70*mV)
     m.synapse('GABA_A', tag='x', g=1*nS, t_decay=5*ms)
-    m.add_params({'E_GABA_A': -70*mV, 'E_GABA': -50*mV})
+    m.add_params({'E_GABA_A': -70*mV})
     group = m.make_neurongroup(1, method='euler')
     group.s_GABA_A_x = 1
     group.V = -60*mV
     assert_quantity_close(group.I_GABA_A_x[0], 1*nS * (-70*mV - -60*mV))
-
-
-def test_gaba_tag_cannot_shadow_gaba_a():
-    s = soma()
-    s.synapse('GABA_A', tag='x', g=1*nS, t_decay=5*ms)
-    with pytest.raises(DuplicateEquationsError):
-        s.synapse('GABA', tag='A_x', g=1*nS, t_decay=5*ms)
 
 
 # --------------------------------------------------------------------------- #

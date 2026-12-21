@@ -706,7 +706,7 @@ class NeuronModel:
         ValueError
             If two compartments set different values for the same name and
             :meth:`add_params` does not set it. Names without a compartment
-            suffix (e.g. ``E_GABA``) are shared by the whole model, so they
+            suffix (e.g. ``E_GABA_A``) are shared by the whole model, so they
             must be set once (e.g. with :meth:`add_params`).
         """
         return self._resolved_parameters()
@@ -932,8 +932,7 @@ class PointNeuronModel:
         ----------
         channel : str
             Synaptic channel type. Available options: ``'AMPA'``, ``'NMDA'``,
-            ``'GABA'``, ``'GABA_A'`` (the same model as ``'GABA'``, with its
-            own names and reversal potential ``E_GABA_A``) and ``'GABA_B'``.
+            ``'GABA_A'`` and ``'GABA_B'``.
         tag : str
             A unique name to distinguish synapses of the same type.
         g : :class:`~brian2.units.fundamentalunits.Quantity`, optional

@@ -41,6 +41,8 @@ Improvements and bug fixes
   refractory period exceeds the spike width.
 - Dendrites are by default passive, so their active behaviour comes only from
   dSpikes. Somatic models such as ``'adex'`` raise an error in a dendrite.
+- The ``'GABA'`` synapse is now called ``'GABA_A'``, with the same kinetics and
+  the reversal potential ``E_GABA_A``, next to the new ``'GABA_B'``.
 - In compartmental models, the variables and parameters of ``'cadIF'`` carry
   the compartment name, like those of every other model. The new parameter
   ``gamma_A`` sets the steepness of its subthreshold adaptation (default 1/mV,

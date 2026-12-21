@@ -69,6 +69,19 @@ warning, because ``'rk4'`` reduces the noise amplitude to about 0.53 of
 noise was weaker than the value you set. To get the intended amplitude, switch
 to ``'euler'`` or multiply ``sigma`` by about 1.9.
 
+GABA synapses
+~~~~~~~~~~~~~
+The ``'GABA'`` channel is now called ``'GABA_A'``, next to the new ``'GABA_B'``.
+Its kinetics are unchanged. Rename the channel, its variables and its reversal
+potential:
+
+.. code-block:: python
+
+    dend.synapse('GABA', tag='inh', g=2*nS, t_decay=7.5*ms)     # Dendrify 2
+    dend.synapse('GABA_A', tag='inh', g=2*nS, t_decay=7.5*ms)   # Dendrify 3
+    # variables: s_GABA_inh_dend -> s_GABA_A_inh_dend, I_GABA_... -> I_GABA_A_...
+    # reversal potential: E_GABA -> E_GABA_A
+
 The second reset
 ~~~~~~~~~~~~~~~~
 ``make_neurongroup`` now returns only the NeuronGroup, also when you use
@@ -130,9 +143,9 @@ Parameter values that now take effect
   keep their own factors. When a value given to ``NeuronModel`` replaces a
   different compartment value, Dendrify prints a warning.
 * Values set with ``add_params`` were overwritten by default values, e.g.
-  ``soma.add_params({'E_GABA': -70*mV})`` or
+  ``soma.add_params({'E_GABA_A': -70*mV})`` or
   ``PointNeuronModel.add_params({'EL': -50*mV})``. They now take effect.
-* Parameters without a compartment suffix (``E_GABA``, ``Mg_con``, ...) are
+* Parameters without a compartment suffix (``E_GABA_A``, ``Mg_con``, ...) are
   shared by the whole model. Two compartments that set different values for the
   same name now raise an error. Set such values once with the ``add_params`` of
   the model.

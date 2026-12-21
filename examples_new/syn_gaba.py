@@ -7,9 +7,8 @@ Description
 -----------
 GABA\ :sub:`A` receptors are the most common type of inhibitory ionotropic
 receptors in the brain. They have fast kinetics and are responsible for fast
-inhibitory synaptic transmission. In Dendrify, the ``'GABA_A'`` channel is the
-same model as ``'GABA'`` with its own variable names and reversal potential
-(``E_GABA_A``, -80 mV by default).
+inhibitory synaptic transmission. In Dendrify, this is the ``'GABA_A'`` channel,
+with the reversal potential ``E_GABA_A`` (-80 mV by default).
 
 In this example we show:
 

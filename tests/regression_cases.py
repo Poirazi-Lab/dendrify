@@ -180,13 +180,13 @@ def case_point_synapses():
 
 
 def case_point_lif_inhibition():
-    """examples_new/point_lif_inhibition.py (AMPA + GABA, LIF), smaller"""
+    """examples_new/point_lif_inhibition.py (AMPA + GABA_A, LIF), smaller"""
     seed(123)
     n_e, n_i = 70, 30
     model = PointNeuronModel(model='leakyIF', cm_abs=281*pF, gl_abs=30*nS,
                              v_rest=-70.6*mV)
     model.synapse('AMPA', tag='ext', g=2*nS, t_decay=2.5*ms)
-    model.synapse('GABA', tag='inh', g=2*nS, t_decay=7.5*ms)
+    model.synapse('GABA_A', tag='inh', g=2*nS, t_decay=7.5*ms)
     model.add_params({'Vth': -40.4*mV, 'Vr': -65.6*mV})
     neurons = model.make_neurongroup(N=n_e+n_i, threshold='V>Vth',
                                      reset='V=Vr', method='euler')
@@ -196,14 +196,14 @@ def case_point_lif_inhibition():
     s_ext_e.connect(p=0.2)
     s_ext_i = Synapses(inp, inh, on_pre='s_AMPA_ext += 1')
     s_ext_i.connect(p=0.2)
-    s_inh = Synapses(inh, exc, on_pre='s_GABA_inh += 1')
+    s_inh = Synapses(inh, exc, on_pre='s_GABA_A_inh += 1')
     s_inh.connect(p=0.15)
     S = SpikeMonitor(neurons)
-    M = StateMonitor(neurons, ['V', 'I_GABA_inh'], record=[n_i, n_i + 5])
+    M = StateMonitor(neurons, ['V', 'I_GABA_A_inh'], record=[n_i, n_i + 5])
     net = Network(neurons, inp, s_ext_e, s_ext_i, s_inh, S, M)
     net.run(150*ms)
     return {"models": {"lif_syn": describe(model)},
-            "arrays": {**traces(M, ['V', 'I_GABA_inh']), **spikes(S)}}
+            "arrays": {**traces(M, ['V', 'I_GABA_A_inh']), **spikes(S)}}
 
 
 
@@ -252,9 +252,9 @@ def case_syn_kernels():
     dend2 = Dendrite('dend2', cm_abs=50*pF, gl_abs=5*nS)
     dend3 = Dendrite('dend3', cm_abs=50*pF, gl_abs=5*nS)
     dend1.synapse('AMPA', tag='slow', g=1*nS, t_rise=2*ms, t_decay=5*ms)
-    dend1.synapse('GABA', tag='fast', g=1*nS, t_decay=8*ms)
+    dend1.synapse('GABA_A', tag='fast', g=1*nS, t_decay=8*ms)
     dend2.synapse('AMPA', tag='fast', g=1*nS, t_decay=5*ms)
-    dend2.synapse('GABA', tag='slow', g=1*nS, t_rise=1*ms, t_decay=10*ms,
+    dend2.synapse('GABA_A', tag='slow', g=1*nS, t_rise=1*ms, t_decay=10*ms,
                   scale_g=True)
     dend3.synapse('NMDA', tag='foo', g=2*nS, t_rise=10*ms, t_decay=60*ms,
                   scale_g=True)
@@ -263,16 +263,16 @@ def case_syn_kernels():
                          (soma, dend3, 10*nS)], v_rest=-60*mV)
     neurons = model.make_neurongroup(2, method='euler')
     gen = SpikeGeneratorGroup(6, list(range(6)), [10, 20, 30, 40, 50, 60]*ms)
-    targets = ['s_AMPA_slow_dend1', 's_GABA_fast_dend1', 's_AMPA_fast_dend2',
-               's_GABA_slow_dend2', 's_NMDA_foo_dend3', 's_NMDA_bar_dend3']
+    targets = ['s_AMPA_slow_dend1', 's_GABA_A_fast_dend1', 's_AMPA_fast_dend2',
+               's_GABA_A_slow_dend2', 's_NMDA_foo_dend3', 's_NMDA_bar_dend3']
     syns = []
     for i, var in enumerate(targets):
         syn = Synapses(gen, neurons, on_pre=f'{var} += 1')
         syn.connect(i=i, j=[0, 1])
         syns.append(syn)
     variables = ['V_soma', 'V_dend1', 'V_dend2', 'V_dend3',
-                 'I_AMPA_slow_dend1', 'I_GABA_fast_dend1', 'I_AMPA_fast_dend2',
-                 'I_GABA_slow_dend2', 'I_NMDA_foo_dend3', 'I_NMDA_bar_dend3']
+                 'I_AMPA_slow_dend1', 'I_GABA_A_fast_dend1', 'I_AMPA_fast_dend2',
+                 'I_GABA_A_slow_dend2', 'I_NMDA_foo_dend3', 'I_NMDA_bar_dend3']
     M = StateMonitor(neurons, variables, record=True)
     net = Network(neurons, gen, *syns, M)
     neurons.I_ext_dend3[1] = 150*pA  # depolarized dendrite: relieves Mg block

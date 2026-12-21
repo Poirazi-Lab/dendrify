@@ -7,9 +7,7 @@
 MEMBRANE_MODELS = ('adex', 'adaptiveIF', 'cadex', 'cadIF', 'leakyIF', 'passive')
 
 # Synaptic channels accepted by `synapse()`.
-SYNAPTIC_CHANNELS = ('AMPA', 'NMDA', 'GABA', 'GABA_A', 'GABA_B')
-# 'GABA' and 'GABA_A' are the same model; 'GABA_A' has its own variable names
-# and reversal potential (E_GABA_A).
+SYNAPTIC_CHANNELS = ('AMPA', 'NMDA', 'GABA_A', 'GABA_B')
 
 # Parameters that some library models need and that get a default value.
 # 'gamma_A' is the steepness of the subthreshold adaptation of 'cadIF'.
@@ -67,14 +65,14 @@ library = {
                 'dx_AMPA_{1}_{0}/dt = (-x_AMPA_{1}_{0}/t_AMPA_decay_{1}_{0}) + s_AMPA_{1}_{0}/ms  :1\n'
                 'ds_AMPA_{1}_{0}/dt = -s_AMPA_{1}_{0} / t_AMPA_rise_{1}_{0}  :1'),
 
-    # GABA equations with instant rise (only decay kinetics):
-    'GABA': ('I_GABA_{1}_{0} = g_GABA_{1}_{0} * (E_GABA-V_{0}) * s_GABA_{1}_{0} * w_GABA_{1}_{0}  :amp\n'
-             'ds_GABA_{1}_{0}/dt = -s_GABA_{1}_{0} / t_GABA_decay_{1}_{0}  :1'),
+    # GABA_A equations with instant rise (only decay kinetics):
+    'GABA_A': ('I_GABA_A_{1}_{0} = g_GABA_A_{1}_{0} * (E_GABA_A-V_{0}) * s_GABA_A_{1}_{0} * w_GABA_A_{1}_{0}  :amp\n'
+             'ds_GABA_A_{1}_{0}/dt = -s_GABA_A_{1}_{0} / t_GABA_A_decay_{1}_{0}  :1'),
 
-    # GABA equations with rise and decay kinetics:
-    'GABA_rd': ('I_GABA_{1}_{0} = g_GABA_{1}_{0} * (E_GABA-V_{0}) * x_GABA_{1}_{0} * w_GABA_{1}_{0}  :amp\n'
-                'dx_GABA_{1}_{0}/dt = (-x_GABA_{1}_{0}/t_GABA_decay_{1}_{0}) + s_GABA_{1}_{0}/ms  :1\n'
-                'ds_GABA_{1}_{0}/dt = -s_GABA_{1}_{0} / t_GABA_rise_{1}_{0}  :1'),
+    # GABA_A equations with rise and decay kinetics:
+    'GABA_A_rd': ('I_GABA_A_{1}_{0} = g_GABA_A_{1}_{0} * (E_GABA_A-V_{0}) * x_GABA_A_{1}_{0} * w_GABA_A_{1}_{0}  :amp\n'
+                'dx_GABA_A_{1}_{0}/dt = (-x_GABA_A_{1}_{0}/t_GABA_A_decay_{1}_{0}) + s_GABA_A_{1}_{0}/ms  :1\n'
+                'ds_GABA_A_{1}_{0}/dt = -s_GABA_A_{1}_{0} / t_GABA_A_rise_{1}_{0}  :1'),
 
     # GABA_B (Gerstner et al. 2014, Neuronal Dynamics, Eq. 3.3). The
     # conductance kernel of one spike is
@@ -157,14 +155,14 @@ library_point = {
                 'dx_AMPA_{0}/dt = (-x_AMPA_{0}/t_AMPA_decay_{0}) + s_AMPA_{0}/ms  :1\n'
                 'ds_AMPA_{0}/dt = -s_AMPA_{0} / t_AMPA_rise_{0}  :1'),
 
-    # GABA equations with instant rise (only decay kinetics):
-    'GABA': ('I_GABA_{0} = g_GABA_{0} * (E_GABA-V) * s_GABA_{0} * w_GABA_{0}  :amp\n'
-             'ds_GABA_{0}/dt = -s_GABA_{0} / t_GABA_decay_{0}  :1'),
+    # GABA_A equations with instant rise (only decay kinetics):
+    'GABA_A': ('I_GABA_A_{0} = g_GABA_A_{0} * (E_GABA_A-V) * s_GABA_A_{0} * w_GABA_A_{0}  :amp\n'
+             'ds_GABA_A_{0}/dt = -s_GABA_A_{0} / t_GABA_A_decay_{0}  :1'),
 
-    # GABA equations with rise and decay kinetics:
-    'GABA_rd': ('I_GABA_{0} = g_GABA_{0} * (E_GABA-V) * x_GABA_{0} * w_GABA_{0}  :amp\n'
-                'dx_GABA_{0}/dt = (-x_GABA_{0}/t_GABA_decay_{0}) + s_GABA_{0}/ms  :1\n'
-                'ds_GABA_{0}/dt = -s_GABA_{0} / t_GABA_rise_{0}  :1'),
+    # GABA_A equations with rise and decay kinetics:
+    'GABA_A_rd': ('I_GABA_A_{0} = g_GABA_A_{0} * (E_GABA_A-V) * x_GABA_A_{0} * w_GABA_A_{0}  :amp\n'
+                'dx_GABA_A_{0}/dt = (-x_GABA_A_{0}/t_GABA_A_decay_{0}) + s_GABA_A_{0}/ms  :1\n'
+                'ds_GABA_A_{0}/dt = -s_GABA_A_{0} / t_GABA_A_rise_{0}  :1'),
 
     # GABA_B (see the explanation in `library`), single decay:
     'GABA_B': ('I_GABA_B_{0} = g_GABA_B_{0} * (E_GABA_B-V) * x_GABA_B_{0} * w_GABA_B_{0}  :amp\n'
@@ -191,9 +189,3 @@ library_point = {
     'noise': 'dI_noise/dt = (mean_noise-I_noise) / tau_noise + sigma_noise * (sqrt(2/(tau_noise*dt)) * randn()) :amp'
 }
 
-
-# GABA_A is the same model as GABA, with its own names (I_GABA_A_..., E_GABA_A).
-for _lib in (library, library_point):
-    for _key in ('GABA', 'GABA_rd'):
-        _lib[_key.replace('GABA', 'GABA_A')] = _lib[_key].replace('GABA', 'GABA_A')
-del _lib, _key

@@ -1,6 +1,6 @@
 {
  "syn": {
-  "equations": "dV_soma/dt = (gL_soma * (EL_soma-V_soma) + I_soma) / C_soma  :volt\nI_soma = I_ext_soma + I_dend3_soma  + I_dend1_soma   :amp\nI_ext_soma  :amp\nI_dend1_soma = (V_dend1-V_soma) * g_dend1_soma  :amp\nI_dend3_soma = (V_dend3-V_soma) * g_dend3_soma  :amp\n\ndV_dend1/dt = (gL_dend1 * (EL_dend1-V_dend1) + I_dend1) / C_dend1  :volt\nI_dend1 = I_ext_dend1 + I_dend2_dend1  + I_soma_dend1  + I_GABA_fast_dend1 + I_AMPA_slow_dend1  :amp\nI_ext_dend1  :amp\nI_AMPA_slow_dend1 = g_AMPA_slow_dend1 * (E_AMPA-V_dend1) * x_AMPA_slow_dend1 * w_AMPA_slow_dend1  :amp\ndx_AMPA_slow_dend1/dt = (-x_AMPA_slow_dend1/t_AMPA_decay_slow_dend1) + s_AMPA_slow_dend1/ms  :1\nds_AMPA_slow_dend1/dt = -s_AMPA_slow_dend1 / t_AMPA_rise_slow_dend1  :1\nI_GABA_fast_dend1 = g_GABA_fast_dend1 * (E_GABA-V_dend1) * s_GABA_fast_dend1 * w_GABA_fast_dend1  :amp\nds_GABA_fast_dend1/dt = -s_GABA_fast_dend1 / t_GABA_decay_fast_dend1  :1\nI_soma_dend1 = (V_soma-V_dend1) * g_soma_dend1  :amp\nI_dend2_dend1 = (V_dend2-V_dend1) * g_dend2_dend1  :amp\n\ndV_dend2/dt = (gL_dend2 * (EL_dend2-V_dend2) + I_dend2) / C_dend2  :volt\nI_dend2 = I_ext_dend2 + I_dend1_dend2  + I_GABA_slow_dend2 + I_AMPA_fast_dend2  :amp\nI_ext_dend2  :amp\nI_AMPA_fast_dend2 = g_AMPA_fast_dend2 * (E_AMPA-V_dend2) * s_AMPA_fast_dend2 * w_AMPA_fast_dend2  :amp\nds_AMPA_fast_dend2/dt = -s_AMPA_fast_dend2 / t_AMPA_decay_fast_dend2  :1\nI_GABA_slow_dend2 = g_GABA_slow_dend2 * (E_GABA-V_dend2) * x_GABA_slow_dend2 * w_GABA_slow_dend2  :amp\ndx_GABA_slow_dend2/dt = (-x_GABA_slow_dend2/t_GABA_decay_slow_dend2) + s_GABA_slow_dend2/ms  :1\nds_GABA_slow_dend2/dt = -s_GABA_slow_dend2 / t_GABA_rise_slow_dend2  :1\nI_dend1_dend2 = (V_dend1-V_dend2) * g_dend1_dend2  :amp\n\ndV_dend3/dt = (gL_dend3 * (EL_dend3-V_dend3) + I_dend3) / C_dend3  :volt\nI_dend3 = I_ext_dend3 + I_soma_dend3  + I_NMDA_bar_dend3 + I_NMDA_foo_dend3  :amp\nI_ext_dend3  :amp\nI_NMDA_foo_dend3 = g_NMDA_foo_dend3 * (E_NMDA-V_dend3) * x_NMDA_foo_dend3 / (1 + Mg_con * exp(-Alpha_NMDA*(V_dend3/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_foo_dend3  :amp\ndx_NMDA_foo_dend3/dt = (-x_NMDA_foo_dend3/t_NMDA_decay_foo_dend3) + s_NMDA_foo_dend3/ms  :1\nds_NMDA_foo_dend3/dt = -s_NMDA_foo_dend3 / t_NMDA_rise_foo_dend3  :1\nI_NMDA_bar_dend3 = g_NMDA_bar_dend3 * (E_NMDA-V_dend3) * s_NMDA_bar_dend3 / (1 + Mg_con * exp(-Alpha_NMDA*(V_dend3/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_bar_dend3  :amp\nds_NMDA_bar_dend3/dt = -s_NMDA_bar_dend3/t_NMDA_decay_bar_dend3  :1\nI_soma_dend3 = (V_soma-V_dend3) * g_soma_dend3  :amp",
+  "equations": "dV_soma/dt = (gL_soma * (EL_soma-V_soma) + I_soma) / C_soma  :volt\nI_soma = I_ext_soma + I_dend3_soma  + I_dend1_soma   :amp\nI_ext_soma  :amp\nI_dend1_soma = (V_dend1-V_soma) * g_dend1_soma  :amp\nI_dend3_soma = (V_dend3-V_soma) * g_dend3_soma  :amp\n\ndV_dend1/dt = (gL_dend1 * (EL_dend1-V_dend1) + I_dend1) / C_dend1  :volt\nI_dend1 = I_ext_dend1 + I_dend2_dend1  + I_soma_dend1  + I_GABA_A_fast_dend1 + I_AMPA_slow_dend1  :amp\nI_ext_dend1  :amp\nI_AMPA_slow_dend1 = g_AMPA_slow_dend1 * (E_AMPA-V_dend1) * x_AMPA_slow_dend1 * w_AMPA_slow_dend1  :amp\ndx_AMPA_slow_dend1/dt = (-x_AMPA_slow_dend1/t_AMPA_decay_slow_dend1) + s_AMPA_slow_dend1/ms  :1\nds_AMPA_slow_dend1/dt = -s_AMPA_slow_dend1 / t_AMPA_rise_slow_dend1  :1\nI_GABA_A_fast_dend1 = g_GABA_A_fast_dend1 * (E_GABA_A-V_dend1) * s_GABA_A_fast_dend1 * w_GABA_A_fast_dend1  :amp\nds_GABA_A_fast_dend1/dt = -s_GABA_A_fast_dend1 / t_GABA_A_decay_fast_dend1  :1\nI_soma_dend1 = (V_soma-V_dend1) * g_soma_dend1  :amp\nI_dend2_dend1 = (V_dend2-V_dend1) * g_dend2_dend1  :amp\n\ndV_dend2/dt = (gL_dend2 * (EL_dend2-V_dend2) + I_dend2) / C_dend2  :volt\nI_dend2 = I_ext_dend2 + I_dend1_dend2  + I_GABA_A_slow_dend2 + I_AMPA_fast_dend2  :amp\nI_ext_dend2  :amp\nI_AMPA_fast_dend2 = g_AMPA_fast_dend2 * (E_AMPA-V_dend2) * s_AMPA_fast_dend2 * w_AMPA_fast_dend2  :amp\nds_AMPA_fast_dend2/dt = -s_AMPA_fast_dend2 / t_AMPA_decay_fast_dend2  :1\nI_GABA_A_slow_dend2 = g_GABA_A_slow_dend2 * (E_GABA_A-V_dend2) * x_GABA_A_slow_dend2 * w_GABA_A_slow_dend2  :amp\ndx_GABA_A_slow_dend2/dt = (-x_GABA_A_slow_dend2/t_GABA_A_decay_slow_dend2) + s_GABA_A_slow_dend2/ms  :1\nds_GABA_A_slow_dend2/dt = -s_GABA_A_slow_dend2 / t_GABA_A_rise_slow_dend2  :1\nI_dend1_dend2 = (V_dend1-V_dend2) * g_dend1_dend2  :amp\n\ndV_dend3/dt = (gL_dend3 * (EL_dend3-V_dend3) + I_dend3) / C_dend3  :volt\nI_dend3 = I_ext_dend3 + I_soma_dend3  + I_NMDA_bar_dend3 + I_NMDA_foo_dend3  :amp\nI_ext_dend3  :amp\nI_NMDA_foo_dend3 = g_NMDA_foo_dend3 * (E_NMDA-V_dend3) * x_NMDA_foo_dend3 / (1 + Mg_con * exp(-Alpha_NMDA*(V_dend3/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_foo_dend3  :amp\ndx_NMDA_foo_dend3/dt = (-x_NMDA_foo_dend3/t_NMDA_decay_foo_dend3) + s_NMDA_foo_dend3/ms  :1\nds_NMDA_foo_dend3/dt = -s_NMDA_foo_dend3 / t_NMDA_rise_foo_dend3  :1\nI_NMDA_bar_dend3 = g_NMDA_bar_dend3 * (E_NMDA-V_dend3) * s_NMDA_bar_dend3 / (1 + Mg_con * exp(-Alpha_NMDA*(V_dend3/mV+Gamma_NMDA)) / Beta_NMDA) * w_NMDA_bar_dend3  :amp\nds_NMDA_bar_dend3/dt = -s_NMDA_bar_dend3/t_NMDA_decay_bar_dend3  :1\nI_soma_dend3 = (V_soma-V_dend3) * g_soma_dend3  :amp",
   "event_actions": {},
   "events": {},
   "parameters": {
@@ -45,10 +45,6 @@
    "E_Ca": {
     "dim": "m^2 kg s^-3 A^-1",
     "value": 0.136
-   },
-   "E_GABA": {
-    "dim": "m^2 kg s^-3 A^-1",
-    "value": -0.08
    },
    "E_GABA_A": {
     "dim": "m^2 kg s^-3 A^-1",
@@ -96,11 +92,11 @@
     "dim": "m^-2 kg^-1 s^3 A^2",
     "value": 1e-09
    },
-   "g_GABA_fast_dend1": {
+   "g_GABA_A_fast_dend1": {
     "dim": "m^-2 kg^-1 s^3 A^2",
     "value": 1e-09
    },
-   "g_GABA_slow_dend2": {
+   "g_GABA_A_slow_dend2": {
     "dim": "m^-2 kg^-1 s^3 A^2",
     "value": 1.2915496650148839e-09
    },
@@ -148,15 +144,15 @@
     "dim": "s",
     "value": 0.002
    },
-   "t_GABA_decay_fast_dend1": {
+   "t_GABA_A_decay_fast_dend1": {
     "dim": "s",
     "value": 0.008
    },
-   "t_GABA_decay_slow_dend2": {
+   "t_GABA_A_decay_slow_dend2": {
     "dim": "s",
     "value": 0.01
    },
-   "t_GABA_rise_slow_dend2": {
+   "t_GABA_A_rise_slow_dend2": {
     "dim": "s",
     "value": 0.001
    },
@@ -174,8 +170,8 @@
    },
    "w_AMPA_fast_dend2": 1.0,
    "w_AMPA_slow_dend1": 1.0,
-   "w_GABA_fast_dend1": 1.0,
-   "w_GABA_slow_dend2": 1.0,
+   "w_GABA_A_fast_dend1": 1.0,
+   "w_GABA_A_slow_dend2": 1.0,
    "w_NMDA_bar_dend3": 1.0,
    "w_NMDA_foo_dend3": 1.0
   }

@@ -499,17 +499,15 @@ where :math:`V` is in mV.
 
 |
 
-GABA\ :sub:`A` (``'GABA_A'`` or ``'GABA'``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+GABA\ :sub:`A` (``'GABA_A'``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 .. math::
 
    I_{\text{GABA}_A}=\bar{g}_{\text{GABA}_A}(E_{\text{GABA}_A}-V)\,s\,w
    \quad\text{or}\quad
    \bar{g}_{\text{GABA}_A}(E_{\text{GABA}_A}-V)\,x\,w
 
-``'GABA_A'`` and ``'GABA'`` are the same model. They differ only in their names:
-``'GABA_A'`` creates ``I_GABA_A_<tag>`` and uses ``E_GABA_A``, while ``'GABA'``
-creates ``I_GABA_<tag>`` and uses ``E_GABA``.
+It creates ``I_GABA_A_<tag>`` and uses the reversal potential ``E_GABA_A``.
 
 **Examples:**
 
@@ -597,9 +595,9 @@ values for the same name raise an error.
    * - ``E_AMPA``, ``E_NMDA``
      - 0 mV
      - reversal potentials of AMPA and NMDA
-   * - ``E_GABA``, ``E_GABA_A``
+   * - ``E_GABA_A``
      - -80 mV
-     - reversal potentials of GABA and GABA\ :sub:`A`
+     - reversal potential of GABA\ :sub:`A`
    * - ``E_GABA_B``
      - -89 mV
      - reversal potential of GABA\ :sub:`B` (as ``E_K``)

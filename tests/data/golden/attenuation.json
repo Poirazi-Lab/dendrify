@@ -46,10 +46,6 @@
     "dim": "m^2 kg s^-3 A^-1",
     "value": 0.136
    },
-   "E_GABA": {
-    "dim": "m^2 kg s^-3 A^-1",
-    "value": -0.08
-   },
    "E_GABA_A": {
     "dim": "m^2 kg s^-3 A^-1",
     "value": -0.08
@@ -160,10 +156,6 @@
    "E_Ca": {
     "dim": "m^2 kg s^-3 A^-1",
     "value": 0.136
-   },
-   "E_GABA": {
-    "dim": "m^2 kg s^-3 A^-1",
-    "value": -0.08
    },
    "E_GABA_A": {
     "dim": "m^2 kg s^-3 A^-1",

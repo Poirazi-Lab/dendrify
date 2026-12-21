@@ -1,6 +1,6 @@
 {
  "lif_syn": {
-  "equations": "dV/dt = (gL * (EL-V) + I) / C  :volt\nI = I_ext + I_GABA_inh + I_AMPA_ext  :amp\nI_ext  :amp\nI_AMPA_ext = g_AMPA_ext * (E_AMPA-V) * s_AMPA_ext * w_AMPA_ext  :amp\nds_AMPA_ext/dt = -s_AMPA_ext / t_AMPA_decay_ext  :1\nI_GABA_inh = g_GABA_inh * (E_GABA-V) * s_GABA_inh * w_GABA_inh  :amp\nds_GABA_inh/dt = -s_GABA_inh / t_GABA_decay_inh  :1",
+  "equations": "dV/dt = (gL * (EL-V) + I) / C  :volt\nI = I_ext + I_GABA_A_inh + I_AMPA_ext  :amp\nI_ext  :amp\nI_AMPA_ext = g_AMPA_ext * (E_AMPA-V) * s_AMPA_ext * w_AMPA_ext  :amp\nds_AMPA_ext/dt = -s_AMPA_ext / t_AMPA_decay_ext  :1\nI_GABA_A_inh = g_GABA_A_inh * (E_GABA_A-V) * s_GABA_A_inh * w_GABA_A_inh  :amp\nds_GABA_A_inh/dt = -s_GABA_A_inh / t_GABA_A_decay_inh  :1",
   "parameters": {
    "Alpha_NMDA": 0.062,
    "Beta_NMDA": 3.57,
@@ -19,10 +19,6 @@
    "E_Ca": {
     "dim": "m^2 kg s^-3 A^-1",
     "value": 0.136
-   },
-   "E_GABA": {
-    "dim": "m^2 kg s^-3 A^-1",
-    "value": -0.08
    },
    "E_GABA_A": {
     "dim": "m^2 kg s^-3 A^-1",
@@ -62,7 +58,7 @@
     "dim": "m^-2 kg^-1 s^3 A^2",
     "value": 2e-09
    },
-   "g_GABA_inh": {
+   "g_GABA_A_inh": {
     "dim": "m^-2 kg^-1 s^3 A^2",
     "value": 2e-09
    },
@@ -70,12 +66,12 @@
     "dim": "s",
     "value": 0.0025
    },
-   "t_GABA_decay_inh": {
+   "t_GABA_A_decay_inh": {
     "dim": "s",
     "value": 0.0075
    },
    "w_AMPA_ext": 1.0,
-   "w_GABA_inh": 1.0
+   "w_GABA_A_inh": 1.0
   }
  }
 }
