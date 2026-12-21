@@ -1,30 +1,16 @@
 Math library
 ============
 
-This page lists the equations behind every Dendrify model and mechanism.
-
-* **Model keywords.** Each membrane model is selected with the keyword shown in
-  its heading, e.g. ``Soma('soma', model='adex')`` or
-  ``PointNeuronModel(model='cadIF')``. Dendrites are by default passive. Their
-  active behaviour comes from dSpikes.
-* **Variable names.** The equations are written for a point neuron. In a
-  compartmental model, every variable and parameter also carries the name of
-  its compartment as a suffix (``V_soma``, ``gA_dend``). Synapses and dSpikes add
-  their channel and tag, or their name (``s_AMPA_x_dend``,
-  ``g_rise_max_Na_dend``). ``model.equations`` and ``model.parameters`` show the
-  exact names.
-* **Total current.** :math:`I` is the sum of all currents that flow into a
-  compartment: the external current ``I_ext`` (the one you set, e.g.
-  ``group.I_ext_soma = 100*pA``), coupling, synaptic, noise and dSpike currents.
-* **Spikes.** Threshold and reset are not part of the models. They are given to
-  ``make_neurongroup`` (``threshold='V_soma > Vth_soma'``,
-  ``reset='V_soma = Vr_soma'``), and their parameter names are free. Each
-  section below shows the usual spike mechanism.
+This page lists the equations behind every Dendrify model and mechanism. The
+equations are written for a point neuron. In a compartmental model, every name
+also ends with the compartment, e.g. ``V_soma`` or ``gA_dend``.
 
 ----
 
-Leaky membrane (``'passive'``)
-------------------------------
+Leaky membrane
+--------------
+**Keyword:** ``'passive'``
+
 .. math::
 
    C\dfrac{dV}{dt}=-g_L(V-E_L)+I
@@ -50,20 +36,31 @@ Leaky membrane (``'passive'``)
      - leakage reversal potential (``v_rest``)
    * - :math:`I`
      - ``I``
-     - total current (see above)
+     - total current: external (``I_ext``), coupling, synaptic, noise and
+       dSpike currents
 
 ``C``, ``gL`` and ``EL`` are calculated from the arguments of the compartment
 (e.g. ``cm_abs``, ``gl_abs``, ``v_rest``). ``'passive'`` is the model of every
 :class:`.Dendrite`.
 
+**Examples:**
+
+* :doc:`../examples/val_dendritic_attenuation`
+* :doc:`../examples/comp_amplification`
+
 .. _somatic_models:
 
 Somatic spiking models
 ----------------------
+Threshold and reset are not part of the equations. You give them to
+:meth:`.NeuronModel.make_neurongroup`, e.g. ``threshold='V_soma > Vth_soma'``.
+
 |
 
-Leaky Integrate-and-Fire (``'leakyIF'``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Leaky Integrate-and-Fire
+~~~~~~~~~~~~~~~~~~~~~~~~
+**Keyword:** ``'leakyIF'``
+
 The same equation as the leaky membrane, used with a spike threshold and a
 reset. It is the default model of a :class:`.Soma` and of a
 :class:`.PointNeuronModel`.
@@ -96,8 +93,10 @@ Spike mechanism:
 
 |
 
-Adaptive Integrate-and-Fire (``'adaptiveIF'``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Adaptive Integrate-and-Fire
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+**Keyword:** ``'adaptiveIF'``
+
 .. math::
 
    C\dfrac{dV}{dt}=-g_L(V-E_L)-w+I
@@ -148,8 +147,10 @@ Spike mechanism:
 
 |
 
-Adaptive Exponential Integrate-and-Fire (``'adex'``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Adaptive Exponential Integrate-and-Fire
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+**Keyword:** ``'adex'``
+
 .. math::
 
    C\dfrac{dV}{dt}=-g_L(V-E_L)+g_L\Delta_T\exp\left(\dfrac{V-V_T}{\Delta_T}\right)-w+I
@@ -210,13 +211,11 @@ Spike mechanism:
 
 Conductance-based adaptation
 ----------------------------
-In adaptiveIF and AdEx, adaptation is a current, :math:`w`, that does not
-depend on the membrane potential. After a burst, the accumulated :math:`w` can
-push the membrane below the reversal potential of the potassium currents that
-underlie adaptation, which a real neuron cannot do. In the conductance-based
-models, adaptation is a conductance :math:`g_A` with its own reversal potential
-:math:`E_A`. The adaptation current :math:`g_A(E_A-V)` shrinks as the membrane
-approaches :math:`E_A`, so the voltage cannot fall below it.
+In adaptiveIF and AdEx, adaptation is a current :math:`w` that does not depend
+on the voltage, so after a burst it can push the membrane below the reversal
+potential of the potassium currents behind adaptation. In cadIF and cadex,
+adaptation is a conductance :math:`g_A` with reversal potential :math:`E_A`, so
+the voltage cannot fall below :math:`E_A`.
 
 .. list-table::
    :align: left
@@ -251,17 +250,12 @@ approaches :math:`E_A`, so the voltage cannot fall below it.
      - :math:`g_A \rightarrow g_A+\delta g_A`
      - :math:`g_A \rightarrow g_A+\delta g_A`
 
-cadIF is the conductance-based counterpart of adaptiveIF, and cadex that of
-AdEx.
-
-**Examples:**
-
-* :doc:`../examples/point_adaptation`
-
 |
 
-Conductance-based Adaptive Integrate-and-Fire (``'cadIF'``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Conductance-based Adaptive Integrate-and-Fire
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+**Keyword:** ``'cadIF'``
+
 .. math::
 
    C\dfrac{dV}{dt}=-g_L(V-E_L)-w+I, \qquad w=g_A(V-E_A)
@@ -318,10 +312,16 @@ Spike mechanism:
 With the default :math:`\gamma_A`, the steady-state subthreshold conductance is
 :math:`\bar{g}_A` per mV of distance from :math:`E_A`.
 
+**Examples:**
+
+* :doc:`../examples/point_adaptation`
+
 |
 
-Conductance-based Adaptive Exponential Integrate-and-Fire (``'cadex'``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Conductance-based Adaptive Exponential Integrate-and-Fire
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+**Keyword:** ``'cadex'``
+
 From Górski, Depannemaecker and Destexhe (2021),
 https://doi.org/10.1162/neco_a_01342.
 
@@ -384,6 +384,10 @@ Spike mechanism:
      - (in ``reset``)
      - reset potential
 
+**Examples:**
+
+* :doc:`../examples/point_adaptation`
+
 ----
 
 Synapses
@@ -440,8 +444,10 @@ peak conductance after one spike equals ``g``.
 
 |
 
-AMPA (``'AMPA'``)
-~~~~~~~~~~~~~~~~~
+AMPA
+~~~~
+**Keyword:** ``'AMPA'``
+
 .. math::
 
    I_{\text{AMPA}}=\bar{g}_{\text{AMPA}}(E_{\text{AMPA}}-V)\,s\,w
@@ -455,8 +461,10 @@ AMPA (``'AMPA'``)
 
 |
 
-NMDA (``'NMDA'``)
-~~~~~~~~~~~~~~~~~
+NMDA
+~~~~
+**Keyword:** ``'NMDA'``
+
 .. math::
 
    I_{\text{NMDA}}=\bar{g}_{\text{NMDA}}(E_{\text{NMDA}}-V)\,\sigma(V)\,s\,w
@@ -499,15 +507,15 @@ where :math:`V` is in mV.
 
 |
 
-GABA\ :sub:`A` (``'GABA_A'``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+GABA\ :sub:`A`
+~~~~~~~~~~~~~~
+**Keyword:** ``'GABA_A'``
+
 .. math::
 
    I_{\text{GABA}_A}=\bar{g}_{\text{GABA}_A}(E_{\text{GABA}_A}-V)\,s\,w
    \quad\text{or}\quad
    \bar{g}_{\text{GABA}_A}(E_{\text{GABA}_A}-V)\,x\,w
-
-It creates ``I_GABA_A_<tag>`` and uses the reversal potential ``E_GABA_A``.
 
 **Examples:**
 
@@ -516,10 +524,11 @@ It creates ``I_GABA_A_<tag>`` and uses the reversal potential ``E_GABA_A``.
 
 |
 
-GABA\ :sub:`B` (``'GABA_B'``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-GABA\ :sub:`B` receptors act through G-proteins that open potassium channels,
-so their inhibition is slow and long-lasting. Dendrify follows Eq. 3.3 of
+GABA\ :sub:`B`
+~~~~~~~~~~~~~~
+**Keyword:** ``'GABA_B'``
+
+Dendrify follows Eq. 3.3 of
 Gerstner et al. (2014), `Neuronal Dynamics, §3.1
 <https://neuronaldynamics.epfl.ch/online/Ch3.S1.html>`_. The conductance after
 one presynaptic spike at :math:`t=0` is
@@ -582,8 +591,7 @@ Shared parameters
 ~~~~~~~~~~~~~~~~~
 These parameters have no compartment suffix and are shared by the whole model.
 Change them with ``add_params`` of the model, or for every model with
-:func:`~dendrify.update_default_params`. Two compartments that set different
-values for the same name raise an error.
+:func:`~dendrify.update_default_params`.
 
 .. list-table::
    :align: left
@@ -615,8 +623,9 @@ values for the same name raise an error.
 
 Noise
 -----
-:meth:`.Compartment.noise` adds a current that follows an Ornstein-Uhlenbeck
-process:
+**Method:** :meth:`.Compartment.noise`, :meth:`.PointNeuronModel.noise`
+
+A current that follows an Ornstein-Uhlenbeck process:
 
 .. math::
 
@@ -657,10 +666,11 @@ amplitude to about half and prints a warning (see :doc:`../known_issues`).
 
 Dendritic spikes
 ----------------
-:meth:`.Dendrite.dspikes` adds a dendritic spike (dSpike) mechanism, which
-:meth:`.NeuronModel.config_dspikes` can configure. A dSpike is a pair of
-rectangular conductance pulses that start at its onset :math:`t_s`. The rise
-pulse depolarizes the dendrite and the fall pulse repolarizes it:
+**Method:** :meth:`.Dendrite.dspikes`, :meth:`.NeuronModel.config_dspikes`
+
+A dendritic spike (dSpike) is a pair of rectangular conductance pulses that
+start at its onset :math:`t_s`. The rise pulse depolarizes the dendrite and the
+fall pulse repolarizes it:
 
 .. math::
 
@@ -686,9 +696,7 @@ threshold :math:`V_{\text{th}}`. A new onset must come at least
 after the previous one. The refractory period is therefore counted from the
 onset, and a dSpike never restarts while one of its pulses is open.
 
-All durations are times. Dendrify converts them to whole time steps with the
-current ``dt`` (rounding down), so they stay correct when ``dt`` changes, also
-between runs.
+Durations are rounded down to whole time steps of the current ``dt``.
 
 .. list-table::
    :align: left
@@ -730,6 +738,9 @@ between runs.
 
 Somatic spike shape (second reset)
 ----------------------------------
+**Method:** ``second_reset`` and ``spike_width`` of
+:meth:`.NeuronModel.make_neurongroup`
+
 Integrate-and-fire models reset the voltage immediately after a spike. To give
 the somatic spike a width, :meth:`.NeuronModel.make_neurongroup` accepts a
 second reset. The first reset sets a depolarized value and ``second_reset``
@@ -747,6 +758,8 @@ so that the neuron cannot spike again before the second reset.
 
 Compartment coupling
 --------------------
+**Method:** :meth:`.Compartment.connect`
+
 Two connected compartments :math:`a` and :math:`b` exchange the currents
 
 .. math::
@@ -769,32 +782,3 @@ length :math:`L`, diameter :math:`d` and specific axial resistance :math:`R_a`
 **Examples:**
 
 * :doc:`../examples/val_dendritic_attenuation`
-
-----
-
-Refractoriness
---------------
-Brian's ``refractory`` argument only prevents new spikes. Dendrify never adds
-Brian's ``(unless refractory)`` flag, so every variable, including the
-membrane voltage, keeps evolving during the refractory period. To clamp the
-voltage during that period, add the flag to the voltage equation:
-
-.. code-block:: python
-
-    model = PointNeuronModel(model='cadex', cm_abs=200*pF, gl_abs=10*nS, v_rest=-70*mV)
-    model.replace_equations(':volt\n', ':volt (unless refractory)\n')
-
-For more information, see :doc:`Brian's refractoriness <brian2:user/refractoriness>`.
-
-----
-
-Study material
---------------
-
-https://neuronaldynamics.epfl.ch/online/Ch1.html
-
-https://neuronaldynamics.epfl.ch/online/Ch3.html
-
-https://link.springer.com/chapter/10.1007/978-0-387-87708-2_2
-
-https://link.springer.com/chapter/10.1007/978-0-387-87708-2_7#Sec1

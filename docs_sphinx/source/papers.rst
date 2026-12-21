@@ -29,6 +29,10 @@ Important literature
        G B Ermentrout, D H Terman |br|
        Publisher's website: https://link.springer.com/book/10.1007/978-0-387-87708-2 |br| |br|
 
+   * - **Book | Neuronal Dynamics: From Single Neurons to Networks and Models of Cognition (chapters 1 & 3)** |br|
+       W Gerstner, W M Kistler, R Naud, L Paninski |br|
+       Online version: https://neuronaldynamics.epfl.ch/online/index.html |br| |br|
+
    * - **Brian2CUDA: flexible and efficient simulation of spiking neural network models on GPUs** |br|
        D Alevi, M Stimberg, H Sprekeler, K Obermayer, M Augustin |br|
        DOI: https://doi.org/10.3389/fninf.2022.883700 |br| |br|
