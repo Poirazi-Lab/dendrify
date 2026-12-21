@@ -5,6 +5,17 @@ Most scripts written for Dendrify 2 run unchanged in Dendrify 3. This page lists
 the cases that need a small change, and the cases in which the results differ.
 For a summary of everything that is new, see the :doc:`release notes <changelog>`.
 
+Before you upgrade
+------------------
+Dendrify 3 needs **Python >= 3.12** and **Brian 2 >= 2.10.1**. With an older
+Python, pip keeps or installs Dendrify 2.2 without an error, so check which
+version you have:
+
+.. code-block:: python
+
+    import dendrify
+    print(dendrify.__version__)   # 3.0.0
+
 Results that change
 -------------------
 * **Models with dendritic spikes.** Two bug fixes change their timing slightly.
@@ -16,6 +27,9 @@ Results that change
   overwritten in Dendrify 2 (see :ref:`below <migration-parameters>`). Dendrify 3
   uses them, so a model that set them behaves as you intended, which can differ
   from what Dendrify 2 simulated.
+* **Recorded dSpike conductances.** A StateMonitor now records the conductances
+  of a dSpike in the time step in which they act. In Dendrify 2, the recording
+  lagged by one time step. This changes only the recording, not the simulation.
 
 All other models give the same results as in Dendrify 2.
 
@@ -34,6 +48,18 @@ a warning and used a passive membrane instead. The available models are
     Soma('soma', model='adEx')   # Dendrify 3: ValueError; Dendrify 2: passive soma
     Soma('soma', model='adex')   # correct
 
+Misspelled dSpike names
+~~~~~~~~~~~~~~~~~~~~~~~
+``config_dspikes`` raises an error for a dSpike name that no dendrite has.
+Dendrify 2 ignored such a call silently, so the dSpike never got the values you
+meant to set.
+
+.. code-block:: python
+
+    dend.dspikes('Na', g_rise=30*nS, g_fall=14*nS)
+    model.config_dspikes('na', threshold=-35*mV)   # Dendrify 3: ValueError; Dendrify 2: no effect
+    model.config_dspikes('Na', threshold=-35*mV)   # correct
+
 Noise with the ``'rk4'`` method
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 A model with noise still runs with ``method='rk4'``, but Dendrify now prints a
@@ -46,14 +72,16 @@ The second reset
 ~~~~~~~~~~~~~~~~
 ``make_neurongroup`` now returns only the NeuronGroup, also when you use
 ``second_reset``. The second reset runs inside the group, like the dendritic
-spikes, so there is no ``ap_reset`` object to add to a ``Network``. Two more
-things changed.
+spikes, so there is no ``ap_reset`` object to add to a ``Network``.
 
-* ``refractory`` must be longer than ``spike_width``. With a shorter refractory
-  period, Dendrify 2 turned each somatic spike into a burst, and with an equal
-  one into firing that never stopped.
+Dendrify 3 also checks the settings of the second reset when it builds the
+group, so that mistakes are caught early. Models with consistent settings run as
+before.
+
+* ``refractory`` must be longer than ``spike_width``. Otherwise the neuron could
+  fire again before its second reset, so Dendrify 3 raises an error instead.
 * A variable name in ``second_reset`` that does not exist in the model, such as
-  a typo, raises an error. Dendrify 2 ignored it silently.
+  a typo, raises an error.
 
 .. code-block:: python
 
@@ -72,9 +100,9 @@ things changed.
 ``cadIF`` in compartmental models
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 In compartmental models, the variables and parameters of ``'cadIF'`` now carry
-the compartment name, like those of every other model. This lets several
-compartments use ``'cadIF'``. Point neurons are not affected. Rename the
-parameters in ``add_params`` and the variables in ``reset``:
+the compartment name, like those of every other model. Point neurons are not
+affected. Rename the parameters in ``add_params`` and the variables in
+``reset``:
 
 .. list-table::
    :align: left

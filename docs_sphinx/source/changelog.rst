@@ -39,9 +39,10 @@ Improvements and bug fixes
 - The second reset runs inside the NeuronGroup, so ``make_neurongroup`` returns
   only the group. It works in C++ standalone mode and checks that the
   refractory period exceeds the spike width.
-- The variables and parameters of ``'cadIF'`` carry the compartment name, so
-  several compartments can use it. The new parameter ``gamma_A`` sets the
-  steepness of its subthreshold adaptation (default 1/mV, as before).
+- In compartmental models, the variables and parameters of ``'cadIF'`` carry
+  the compartment name, like those of every other model. The new parameter
+  ``gamma_A`` sets the steepness of its subthreshold adaptation (default 1/mV,
+  as before).
 - The :doc:`dSpike Playground <examples/playground>` chooses the rise reversal
   potential (Na or Ca) with two buttons instead of a slider.
 
