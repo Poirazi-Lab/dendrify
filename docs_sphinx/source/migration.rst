@@ -2,7 +2,8 @@ Migrate from Dendrify 2
 =======================
 
 Most scripts written for Dendrify 2 run unchanged in Dendrify 3. This page lists
-the cases that need a small change, and the cases in which the results differ.
+the cases that need a small change, and the cases in which the results might
+differ slightly.
 For a summary of everything that is new, see the :doc:`release notes <changelog>`.
 
 Before you upgrade
@@ -16,14 +17,14 @@ version you have:
     import dendrify
     print(dendrify.__version__)   # 3.0.0
 
-Results that change
--------------------
+Results that might change slightly
+----------------------------------
 * **Models with dendritic spikes.** Two bug fixes change their timing slightly.
   The fall phase of a dSpike lasted one time step too long and started one time
   step too early, and in some edge cases a dSpike could restart while it was
   still active. Expect small shifts in dendritic and somatic spike times. No
   change to your code is needed.
-* **Parameters that were silently ignored.** Some values that you set were
+* **Parameters that could be overwritten.** Some values that you set could be
   overwritten in Dendrify 2 (see :ref:`below <migration-parameters>`). Dendrify 3
   uses them, so a model that set them behaves as you intended, which can differ
   from what Dendrify 2 simulated.
@@ -119,14 +120,6 @@ The steepness of the subthreshold adaptation, fixed at 1/mV in Dendrify 2, is
 now the parameter ``gamma_A_soma``. Its default is 1/mV, so the results do not
 change.
 
-dSpike parameters and spike times are times
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-In ``model.parameters``, the durations, the offset and the refractory period of
-a dSpike are now times (e.g. ``1.2*ms``), not numbers of time steps (``12``).
-The variable ``spiketime_<name>_<compartment>``, which stores the onset of the
-last dSpike, is now a time in seconds instead of a time step. This only matters
-if your code reads these values. You configure dSpikes exactly as before.
-
 .. _migration-parameters:
 
 Parameter values that now take effect
@@ -149,9 +142,3 @@ Invalid coupling options
 A misspelled ``g`` in ``connect`` (e.g. ``'half_cylinder'``) now raises an
 error. Dendrify 2 accepted it and built a model without that coupling
 conductance.
-
-The Playground
-~~~~~~~~~~~~~~
-In the :doc:`examples/playground`, two buttons now choose the reversal potential
-of the rise phase (Na or Ca) instead of a slider. ``set_slider_params`` therefore
-no longer accepts ``'reversal_rise'``.
