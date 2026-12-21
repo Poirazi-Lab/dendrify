@@ -46,6 +46,8 @@ autosummary_generate = True
 # section labels are '<document>:<title>', so equal titles on different pages
 # do not clash
 autosectionlabel_prefix_document = True
+# The release notes repeat headings ("New features", ...) in every version; nothing links to them.
+suppress_warnings = ['autosectionlabel.changelog']
 nbsphinx_input_prompt = "%.0s"
 nbsphinx_output_prompt = "%.0s"
 autodoc_default_options = {

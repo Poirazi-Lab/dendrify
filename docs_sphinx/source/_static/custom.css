@@ -147,3 +147,10 @@ html { scrollbar-gutter: stable; }
   .sy-foot-made { margin-top: 0; text-align: center; }
   .sy-foot-socials { justify-self: end; }
 }
+
+/* Release notes: a vertical bar left of the content of each version (the intro of a version with groups
+   stays outside it). The parts are joined edge to edge, so the bar has no gaps. */
+.yue section[id^="version-"] > :not(:where(h2, h2 + p:has(~ section))) { display: flow-root; margin-block: 0;
+  padding: .5rem 0 .5rem 1rem; border-left: .25rem solid var(--yue-c-quote-border); }
+.yue section[id^="version-"] > ul { padding-left: calc(1rem + 1.625em); }   /* keep the list's own indent */
+.yue section[id^="version-"] > section:first-of-type > h3 { margin-top: 0; }   /* no space above the first group */

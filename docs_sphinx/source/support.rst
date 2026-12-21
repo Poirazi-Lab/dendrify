@@ -2,7 +2,7 @@ Support
 =======
 
 Dendrify was created by `Michalis Pagkalos <https://twitter.com/MPagkalos>`_
-and is currently maintained by Michalis Pagkalos and Spyros Chavlis, both
+and is currently maintained by Michalis Pagkalos and Spyridon Chavlis, both
 members of the `Poirazi Lab <https://dendrites.gr>`_.
 
 If you encounter any issues or have questions about using Dendrify, you can
