@@ -1104,7 +1104,10 @@ class Dendrite(Compartment):
         # Specify what is going to happen inside run_on_event()
         # Runs at the end of the step in which the threshold was crossed; the
         # dSpike's currents start with the next update, so that is its onset.
-        action = {f"spike_{event_id}": f"spiketime_{event_id} = t + dt; gate_{event_id} = 1"}
+        # The onset, t + dt, takes two statements because Brian would compute the
+        # sum in a temporary variable, which is rounded in single precision.
+        action = {event_name: f"spiketime_{event_id} = t; "
+                              f"spiketime_{event_id} += dt; gate_{event_id} = 1"}
         if not self._event_actions:
             self._event_actions = action
         else:

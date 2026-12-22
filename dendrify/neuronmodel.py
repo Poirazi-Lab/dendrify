@@ -14,11 +14,14 @@ models.
 
 import pprint as pp
 import re
+from collections.abc import Mapping
 from copy import deepcopy
 from typing import List, Optional, Tuple, Union
 
-from brian2 import NeuronGroup, defaultclock
+import numpy as np
+from brian2 import Equations, NeuronGroup, defaultclock
 from brian2.core.functions import timestep
+from brian2.equations.equations import FLOAT
 from brian2.units import Quantity, ms, pA, second, volt
 
 from .compartment import (Compartment, Dendrite, Soma, add_noise,
@@ -98,6 +101,22 @@ def _report_missing(equations: str, namespace: dict, names: List[str]):
             "These parameters are used in the equations but have no value: "
             f"{', '.join(missing)}. Provide them (e.g. v_rest, cm_abs/gl_abs "
             "or geometry, or add_params) before running the simulation.")
+
+
+def _dspike_dtypes(equations: str, events, dtype):
+    """The ``dtype`` argument of a NeuronGroup, with the dSpike onsets in double
+    precision. Brian does the same for ``lastspike``: single precision cannot
+    hold a time in seconds accurately enough to count time steps."""
+    onsets = {f"spiketime_{event[len('spike_'):]}": np.float64
+              for event in events}
+    if not onsets:
+        return dtype
+    if dtype is None:
+        dtype = {}
+    elif not isinstance(dtype, Mapping):    # one dtype for all float variables
+        dtype = {name: dtype for name, eq in Equations(equations).items()
+                 if eq.var_type == FLOAT}
+    return {**dtype, **onsets}
 
 
 class NeuronModel:
@@ -486,6 +505,8 @@ class NeuronModel:
         equations = self.equations
         namespace = self._resolved_parameters(warn=True)
         events = dict(self.events)
+        kwargs['dtype'] = _dspike_dtypes(equations, self.event_names,
+                                         kwargs.get('dtype'))
         if use_second_reset:
             # The second reset is a custom event of the group itself: it fires
             # exactly spike_width after each spike (Brian's lastspike).

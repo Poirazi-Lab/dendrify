@@ -164,6 +164,37 @@ def test_dspike_windows_across_dt_switch(backend, tmp_path):
         assert f[0] - r[0] == pytest.approx(0.2)
 
 
+@pytest.mark.parametrize('backend', BACKENDS)
+@pytest.mark.parametrize('dtype', [None, np.float32, {'V_dend': np.float64}])
+def test_dspike_windows_in_single_precision(dtype, backend, tmp_path):
+    """Late in a single-precision simulation (here after 60 s) the windows still
+    have the right number of steps, because the onset is computed and stored in
+    double precision."""
+    b.prefs.core.default_float_dtype = np.float32
+    try:
+        with on_backend(backend, tmp_path) as after_run:
+            g = dspike_neuron(refractory=5*ms).make_neurongroup(1, dtype=dtype)
+            assert g.variables['spiketime_Na_dend'].dtype == np.float64
+            assert g.variables['V_soma'].dtype == np.float32
+            M = b.StateMonitor(g, ['g_rise_Na_dend', 'g_fall_Na_dend'], record=0,
+                               when='groups', order=-1)
+            clock = b.NeuronGroup(1, 'x : 1', dt=1*b.second)   # only advances the time
+            net = b.Network(clock)
+            net.run(60*b.second)
+            net.remove(clock)
+            net.add(g, M)
+            g.I_ext_dend = 3*nA
+            net.run(200*ms)
+            after_run()
+            assert M.t[0] == 60*b.second
+            for values, steps in ((M.g_rise_Na_dend[0], 12), (M.g_fall_Na_dend[0], 24)):
+                edges = np.flatnonzero(np.diff(np.r_[0, values > 0, 0].astype(int)))
+                durations = (edges[1::2] - edges[::2])[:-1]    # the last may be cut
+                assert len(durations) >= 35 and set(durations) == {steps}
+    finally:
+        b.prefs.core.default_float_dtype = np.float64
+
+
 def test_dspike_zero_offset():
     rise, fall = windows(dspike_neuron(offset_fall=0*ms), [(DT, 20*ms)])
     assert fall[0][0] == pytest.approx(rise[0][0])
