@@ -75,6 +75,19 @@ def test_make_neurongroup_sets_resting_potential():
     assert all(g.V == -65*mV)
 
 
+def test_make_neurongroup_accepts_own_events():
+    g = point().make_neurongroup(1, method='euler', events={'high': 'V > -50*mV'})
+    assert g.events == {'high': 'V > -50*mV'}
+
+
+@pytest.mark.parametrize('name, method', [('namespace', 'add_params'),
+                                          ('model', 'add_equations')])
+def test_make_neurongroup_points_to_the_methods_of_the_model(name, method):
+    with pytest.raises(TypeError,
+                       match=rf"does not accept '{name}'\. Use PointNeuronModel\.{method} "):
+        point().make_neurongroup(1, **{name: {}})
+
+
 def test_replace_equations_covers_model_and_added_equations(caplog):
     import logging
     m = point('cadex')

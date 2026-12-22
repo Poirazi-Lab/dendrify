@@ -464,6 +464,62 @@ def test_second_reset_parameter_name_is_reserved():
 
 
 # --------------------------------------------------------------------------- #
+# The user's own custom events
+# --------------------------------------------------------------------------- #
+def run_with_own_events(events):
+    """A model with dSpikes, a second reset and, if given, events of the user."""
+    b.start_scope()
+    model = two_comp(dspikes=True)
+    model.add_equations('counter : 1')
+    model.add_params({'V_high': -20*mV})
+    g = model.make_neurongroup(1, events=events, **SECOND_RESET)
+    for name in events or {}:
+        g.run_on_event(name, 'counter += 1')
+    V = b.StateMonitor(g, ['V_soma', 'V_dend'], record=0, when='before_thresholds')
+    monitors = {name: b.EventMonitor(g, name) for name in g.events}
+    g.I_ext_dend = 1*nA
+    b.Network(g, V, *monitors.values()).run(100*ms)
+    return g, V, {name: M.num_events for name, M in monitors.items()}
+
+
+def test_own_events_work_next_to_dspikes_and_second_reset():
+    g, V, counts = run_with_own_events({'high': 'V_dend > V_high'})
+    assert g.events.keys() == {'spike', 'second_reset', 'spike_Na_dend', 'high'}
+    # one event for every step in which the condition is true
+    steps = V.V_dend[0] > -20*mV
+    assert 0 < counts['high'] == np.sum(steps) < len(steps)
+    assert g.counter[0] == counts['high']
+
+
+def test_own_events_do_not_change_the_rest_of_the_model():
+    _, V, counts = run_with_own_events({'high': 'V_dend > V_high'})
+    _, V_ref, counts_ref = run_with_own_events(None)
+    assert min(counts_ref.values()) > 0
+    assert counts_ref == {name: n for name, n in counts.items() if name != 'high'}
+    np.testing.assert_array_equal(V.V_soma, V_ref.V_soma)
+    np.testing.assert_array_equal(V.V_dend, V_ref.V_dend)
+
+
+def test_own_events_in_a_model_without_dspikes():
+    g = two_comp().make_neurongroup(1, events={'high': 'V_dend > -20*mV'})
+    assert g.events == {'high': 'V_dend > -20*mV'}
+
+
+@pytest.mark.parametrize('name', ['spike_Na_dend', 'second_reset', 'spike'])
+def test_own_events_cannot_replace_existing_events(name):
+    model = two_comp(dspikes=True)
+    with pytest.raises(ValueError, match=f"event name '{name}' is already used"):
+        model.make_neurongroup(1, events={name: 'V_dend > 0*mV'}, **SECOND_RESET)
+
+
+@pytest.mark.parametrize('name, method', [('namespace', 'add_params'),
+                                          ('model', 'add_equations')])
+def test_make_neurongroup_points_to_the_methods_of_the_model(name, method):
+    with pytest.raises(TypeError, match=rf"does not accept '{name}'\. Use NeuronModel\.{method} "):
+        two_comp().make_neurongroup(1, **{name: {}})
+
+
+# --------------------------------------------------------------------------- #
 # Visualisation
 # --------------------------------------------------------------------------- #
 def test_as_graph_runs_headless():

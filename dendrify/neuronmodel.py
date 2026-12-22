@@ -103,6 +103,16 @@ def _report_missing(equations: str, namespace: dict, names: List[str]):
             "or the geometry with cm/gl) before running the simulation.")
 
 
+def _check_group_arguments(kwargs: dict, model):
+    """Point to the methods of the model for what Brian calls namespace/model."""
+    for name, method, what in (('namespace', 'add_params', 'parameters'),
+                               ('model', 'add_equations', 'equations')):
+        if name in kwargs:
+            raise TypeError(
+                f"make_neurongroup does not accept '{name}'. Use "
+                f"{type(model).__name__}.{method} to add {what}.")
+
+
 def _dspike_dtypes(equations: str, events, dtype):
     """The ``dtype`` argument of a NeuronGroup, with the dSpike onsets in double
     precision. Brian does the same for ``lastspike``: single precision cannot
@@ -429,12 +439,13 @@ class NeuronModel:
                          init_rest: bool = True,
                          init_events: bool = True,
                          show: bool = False,
+                         events: Optional[dict] = None,
                          **kwargs
                          ) -> NeuronGroup:
         """
         Returns a Brian2 NeuronGroup object from a NeuronModel. A second reset
         can give somatic action potentials a more realistic shape, which also
-        unlocks dendritic backpropagation. This method can also take all
+        unlocks dendritic backpropagation. This method can also take the other
         parameters that are accepted by Brian's
         :doc:`NeuronGroup <brian2:reference/brian2.groups.neurongroup.NeuronGroup>`.
 
@@ -475,14 +486,30 @@ class NeuronModel:
         show : bool, optional
             Option to print the automatically initialized parameters, by default
             False.
+        events : dict, optional
+            Your own custom events, as ``{name: condition}`` (e.g.
+            ``{'plateau': 'V_dend > -50*mV'}``). They are added to the dSpikes
+            and the second reset. Use ``run_on_event`` of the returned group to
+            set what an event does. An event happens at every time step in which
+            its condition is true.
         **kwargs: optional
-            All other parameters accepted by Brian's NeuronGroup.
+            All other parameters accepted by Brian's NeuronGroup, except
+            ``namespace`` and ``model`` (use :meth:`add_params` and
+            :meth:`add_equations`).
 
         Returns
         -------
         NeuronGroup
             The neuron group. A second reset, if given, is part of the group.
         """
+        _check_group_arguments(kwargs, self)
+        all_events = dict(self.events)
+        for name, condition in (events or {}).items():
+            if name in all_events or name in ('spike', 'second_reset'):
+                raise ValueError(
+                    f"The event name '{name}' is already used by Dendrify or "
+                    "Brian. Please rename your event.")
+            all_events[name] = condition
 
         use_second_reset = second_reset is not None or spike_width is not None
         if use_second_reset:
@@ -510,7 +537,6 @@ class NeuronModel:
 
         equations = self.equations
         namespace = self.parameters
-        events = dict(self.events)
         kwargs['dtype'] = _dspike_dtypes(equations, self.event_names,
                                          kwargs.get('dtype'))
         if use_second_reset:
@@ -520,8 +546,9 @@ class NeuronModel:
                 raise ValueError("'spike_width_second_reset' is reserved for "
                                  "the second reset; please rename it.")
             namespace['spike_width_second_reset'] = spike_width
-            events['second_reset'] = ('timestep(t - lastspike, dt) == '
-                                      'timestep(spike_width_second_reset, dt)')
+            all_events['second_reset'] = (
+                'timestep(t - lastspike, dt) == '
+                'timestep(spike_width_second_reset, dt)')
         _check_noise_method(equations, method)
         _report_missing(equations, namespace,
                         [f'{var}_{comp.name}' for comp in self._compartments
@@ -533,7 +560,7 @@ class NeuronModel:
                             reset=reset,
                             refractory=refractory,
                             model=equations,
-                            events=events,
+                            events=all_events,
                             namespace=namespace,
                             **kwargs)
 
@@ -1045,12 +1072,14 @@ class PointNeuronModel:
             ``threshold``, ``reset``, ``refractory`` and ``method``. Unlike
             :meth:`.NeuronModel.make_neurongroup`, ``method`` has no default
             here, so Brian chooses it. With noise, ``method='rk4'`` prints a
-            warning (see :meth:`noise`).
+            warning (see :meth:`noise`). ``namespace`` and ``model`` are not
+            accepted (use :meth:`add_params` and :meth:`add_equations`).
 
         Returns
         -------
         :class:`~brian2.groups.neurongroup.NeuronGroup`
         """
+        _check_group_arguments(kwargs, self)
         equations = self.equations
         namespace = self.parameters
         _check_noise_method(equations, kwargs.get('method', 'euler'))
