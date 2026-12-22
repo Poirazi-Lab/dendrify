@@ -4,6 +4,8 @@ import numpy as np
 import pytest
 from brian2.units import cm, mV, ms, nA, nS, ohm, pA, pF, uF, um, uS
 
+from helpers import assert_quantity_close
+
 from dendrify import Dendrite, NeuronModel, Soma
 from dendrify.utils import DimensionlessCompartmentError
 
@@ -100,39 +102,199 @@ def test_mixed_dimensionless_raises():
 
 
 # --------------------------------------------------------------------------- #
-# Global (model-level) properties
+# Model-level properties: they fill in what a compartment does not have
 # --------------------------------------------------------------------------- #
+MODEL_VALUES = dict(cm=1*uF/cm**2, gl=40*uS/cm**2, r_axial=150*ohm*cm, v_rest=-65*mV,
+                    scale_factor=2.8, spine_factor=1.5)
+OWN_VALUES = dict(cm=2*uF/cm**2, gl=30*uS/cm**2, r_axial=100*ohm*cm, v_rest=-70*mV,
+                  scale_factor=1.0, spine_factor=1.0)   # 1.0 given is kept, too
+
+
+def four_compartments(soma_kw=None, dist_kw=None, **model_kw):
+    soma = Soma('soma', model='leakyIF', length=25*um, diameter=25*um, **(soma_kw or {}))
+    trunk = Dendrite('trunk', length=100*um, diameter=2.5*um)
+    prox = Dendrite('prox', length=100*um, diameter=1*um)
+    dist = Dendrite('dist', length=100*um, diameter=0.5*um, **(dist_kw or {}))
+    graph = [(soma, trunk, 15*nS), (trunk, prox, 6*nS), (prox, dist, 2*nS)]
+    return NeuronModel(graph, **{**MODEL_VALUES, **model_kw})
+
+
 def test_model_level_properties_apply_to_all_compartments():
-    soma, dend = geometric_pair()
-    m = NeuronModel([(soma, dend)], cm=1*uF/cm**2, gl=50*uS/cm**2,
-                    r_axial=150*ohm*cm, v_rest=-65*mV, spine_factor=2.0)
-    s, d = m._compartments
-    assert s._ephys_object.cm == 1*uF/cm**2 and d._ephys_object.cm == 1*uF/cm**2
-    assert d._ephys_object.spine_factor == 2.0
-    assert s._ephys_object.spine_factor == 1.0  # spines only on dendrites
+    p = four_compartments().parameters
+    assert all(p[f'EL_{c}'] == -65*mV for c in ('soma', 'trunk', 'prox', 'dist'))
+    # spine_factor applies only to dendrites
+    assert_quantity_close(p['C_soma'], np.pi * 25*um * 25*um * 2.8 * 1*uF/cm**2)
+    assert_quantity_close(p['C_dist'], np.pi * 100*um * 0.5*um * 2.8 * 1.5 * 1*uF/cm**2)
 
 
-def test_compartment_factors_kept_when_model_does_not_set_them():
-    soma, dend = geometric_pair({'spine_factor': 2.0})
-    m = NeuronModel([(soma, dend)], cm=1*uF/cm**2, gl=50*uS/cm**2,
-                    r_axial=150*ohm*cm, v_rest=-65*mV)
-    assert m._compartments[1]._ephys_object.spine_factor == 2.0
+def test_a_compartment_keeps_its_own_resting_potential():
+    model = four_compartments(soma_kw={'v_rest': -70*mV})
+    group = model.make_neurongroup(1)
+    assert model.parameters['EL_soma'] == -70*mV and group.V_soma[0] == -70*mV
+    for name in ('trunk', 'prox', 'dist'):
+        assert model.parameters[f'EL_{name}'] == -65*mV
+        assert getattr(group, f'V_{name}')[0] == -65*mV
 
 
-def test_model_add_params_override_defaults():
-    m = two_comp()
-    m.add_params({'E_GABA_A': -70*mV})
-    assert m.parameters['E_GABA_A'] == -70*mV
+@pytest.mark.parametrize('param', OWN_VALUES)
+def test_model_values_fill_in_only_what_a_compartment_lacks(param):
+    model = four_compartments(dist_kw={param: OWN_VALUES[param]})
+    ephys = {c.name: c._ephys_object for c in model._compartments}
+    assert getattr(ephys['dist'], param) == OWN_VALUES[param]
+    for name in ('trunk', 'prox'):
+        assert getattr(ephys[name], param) == MODEL_VALUES[param]
 
 
-def test_compartment_add_params_override_defaults():
+@pytest.mark.parametrize('param', OWN_VALUES)
+def test_shared_params_rejects_a_different_compartment_value(param):
+    with pytest.raises(ValueError, match=f"^'{param}' is set twice: .* in 'dist'"):
+        four_compartments(dist_kw={param: OWN_VALUES[param]}, shared_params=True)
+
+
+def test_shared_params_accepts_equal_or_missing_compartment_values():
+    default, shared, equal = (four_compartments(), four_compartments(shared_params=True),
+                              four_compartments(dist_kw=MODEL_VALUES, shared_params=True))
+    assert shared.parameters == default.parameters == equal.parameters
+
+
+def test_factors_count_as_one_when_nobody_gives_them():
+    p = four_compartments(scale_factor=None, spine_factor=None).parameters
+    assert_quantity_close(p['C_dist'], np.pi * 100*um * 0.5*um * 1*uF/cm**2)
+
+
+# --------------------------------------------------------------------------- #
+# add_params only adds parameters
+# --------------------------------------------------------------------------- #
+def pair_with_mechanisms():
     soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
-    soma.add_params({'E_GABA_A': -70*mV})
     dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
-    m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
-    assert m.parameters['E_GABA_A'] == -70*mV
+    dend.synapse('AMPA', tag='x', g=1*nS, t_decay=2*ms)
+    dend.synapse('GABA_B', tag='x', g=1*nS, t_rise=40*ms, t_decay=200*ms, t_decay_slow=750*ms)
+    dend.noise(sigma=5*pA)
+    dend.dspikes('Na', g_rise=30*nS, g_fall=15*nS, **DSPIKE_CONFIG)
+    return soma, dend
 
 
+@pytest.mark.parametrize('name, place', [
+    ('EL_dend', 'v_rest'), ('C_dend', 'cm_abs'), ('gL_dend', 'gl_abs'),
+    ('g_AMPA_x_dend', r'synapse\(\)'), ('t_AMPA_decay_x_dend', r'synapse\(\)'),
+    ('frac_GABA_B_x_dend', r'synapse\(\)'), ('tau_noise_dend', r'noise\(\)'),
+    ('Vth_Na_dend', r'dspikes\(\)'), ('g_rise_max_Na_dend', r'dspikes\(\)'),
+    ('E_rise_Na', r'dspikes\(\)'), ('g_soma_dend', 'connections of the NeuronModel')])
+def test_add_params_rejects_values_that_are_set_elsewhere(name, place):
+    soma, dend = pair_with_mechanisms()
+    model = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
+    before = model.parameters
+    message = f"add_params cannot set '{name}'. Set it with .*{place}"
+    with pytest.raises(ValueError, match=message):
+        model.add_params({'foo': 1*mV, name: 1*mV})
+    assert model.parameters == before                   # 'foo' was not added either
+    if name != 'g_soma_dend':                           # not connected yet
+        with pytest.raises(ValueError, match=message):
+            dend.add_params({name: 1*mV})
+
+
+def test_a_value_added_with_add_params_cannot_be_set_again():
+    """The other order: add_params first, then the method with the argument."""
+    def dend(**params):
+        d = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+        d.add_params(params)
+        return d
+
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    calls = {
+        'g_AMPA_x_dend': lambda d: d.synapse('AMPA', tag='x', g=1*nS, t_decay=2*ms),
+        'tau_noise_dend': lambda d: d.noise(),
+        'Vth_Na_dend': lambda d: d.dspikes('Na', threshold=-35*mV),
+        'g_soma_dend': lambda d: d.connect(soma, g=15*nS)}
+    for name, call in calls.items():
+        d = dend(**{name: 1*nS})
+        before = (d.equations, d.parameters, soma.equations)
+        with pytest.raises(ValueError, match=f"'{name}' was already added with add_params"):
+            call(d)
+        assert (d.equations, d.parameters, soma.equations) == before
+
+
+@pytest.mark.parametrize('level', ['compartment', 'model'])
+def test_config_dspikes_after_add_params_raises_and_changes_nothing(level):
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    dends = [Dendrite(name, cm_abs=50*pF, gl_abs=2.5*nS) for name in ('d1', 'd2')]
+    for d in dends:
+        d.dspikes('Na', g_rise=30*nS, g_fall=15*nS)
+    if level == 'compartment':
+        dends[1].add_params({'Vth_Na_d2': -30*mV})      # not given to dspikes
+    model = NeuronModel([(soma, d, 15*nS) for d in dends], v_rest=-60*mV)
+    if level == 'model':
+        model.add_params({'Vth_Na_d2': -30*mV})
+    before = model.parameters
+    with pytest.raises(ValueError, match="'Vth_Na_d2' was already added"):
+        model.config_dspikes('Na', threshold=-35*mV)
+    assert model.parameters == before
+
+
+def test_shared_parameters_are_set_on_the_model():
+    soma, dend = pair_with_mechanisms()
+    for name in ('E_AMPA', 'E_NMDA', 'E_GABA_A', 'Mg_con'):
+        with pytest.raises(ValueError, match=f"'{name}' is shared by all compartments"):
+            dend.add_params({name: -5*mV})
+    model = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
+    model.add_params({'E_AMPA': -5*mV})
+    group = model.make_neurongroup(1)
+    group.s_AMPA_x_dend = 1
+    assert_quantity_close(group.I_AMPA_x_dend[0], 1*nS * (-5*mV - -60*mV))
+
+
+@pytest.mark.parametrize('first', ['add_params', 'synapse'])
+def test_add_params_can_change_the_synaptic_weight(first):
+    """No argument sets the weight, so add_params does, in any order."""
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    if first == 'add_params':
+        dend.add_params({'w_AMPA_x_dend': 2.0})
+    dend.synapse('AMPA', tag='x', g=1*nS, t_decay=2*ms)
+    if first == 'synapse':
+        dend.add_params({'w_AMPA_x_dend': 2.0})
+    assert dend.parameters['w_AMPA_x_dend'] == 2.0
+
+
+def test_the_same_custom_name_in_a_compartment_and_the_model():
+    soma = Soma('soma', model='adaptiveIF', cm_abs=200*pF, gl_abs=10*nS)
+    soma.add_params({'tauw_soma': 100*ms})
+    model = NeuronModel([(soma, Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS), 15*nS)],
+                        v_rest=-60*mV)
+    with pytest.raises(ValueError, match="'tauw_soma' was already added to 'soma'"):
+        model.add_params({'tauw_soma': 50*ms})
+    model.add_params({'tauw_soma': 100*ms})              # the same value is harmless
+    assert model.parameters['tauw_soma'] == 100*ms
+
+
+def test_e_gaba_is_free_for_custom_synapses():
+    """E_GABA (the reversal potential of Dendrify 2) is an ordinary custom name:
+    it does not affect the GABA_A synapses."""
+    soma, dend = pair_with_mechanisms()
+    dend.synapse('GABA_A', tag='x', g=1*nS, t_decay=6*ms)
+    dend.replace_equations('= I_ext_dend', '= I_ext_dend + I_custom')
+    dend.add_equations('I_custom = 1*nS * (E_GABA - V_dend)  :amp')
+    model = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
+    model.add_params({'E_GABA': -75*mV})
+    group = model.make_neurongroup(1)
+    group.s_GABA_A_x_dend = 1
+    assert_quantity_close(group.I_custom[0], 1*nS * (-75*mV - -60*mV))
+    assert_quantity_close(group.I_GABA_A_x_dend[0], 1*nS * (-80*mV - -60*mV))
+
+
+def test_config_dspikes_settles_different_reversals_of_the_same_dspike():
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
+    dends = [Dendrite(name, cm_abs=50*pF, gl_abs=2.5*nS) for name in ('d1', 'd2')]
+    for d, reversal in zip(dends, (70*mV, 50*mV)):
+        d.dspikes('Na', reversal_rise=reversal)
+    model = NeuronModel([(soma, d, 15*nS) for d in dends], v_rest=-60*mV)
+    with pytest.raises(ValueError, match=r"'E_rise_Na' .* with NeuronModel.config_dspikes\.$"):
+        model.parameters
+    model.config_dspikes('Na', reversal_rise=60*mV)
+    assert model.parameters['E_rise_Na'] == 60*mV
+
+
+# --------------------------------------------------------------------------- #
 # --------------------------------------------------------------------------- #
 # dSpike configuration
 # --------------------------------------------------------------------------- #
@@ -316,18 +478,8 @@ def test_str_lists_equations_and_events():
 
 
 # --------------------------------------------------------------------------- #
-# Parameter layers: defaults < compartment-derived < compartment explicit < model
+# Names shared by several compartments
 # --------------------------------------------------------------------------- #
-def test_model_level_property_overrides_compartment_value_with_warning(caplog):
-    import logging
-    soma, dend = geometric_pair({'spine_factor': 2.0})
-    with caplog.at_level(logging.WARNING):
-        m = NeuronModel([(soma, dend)], cm=1*uF/cm**2, gl=50*uS/cm**2,
-                        r_axial=150*ohm*cm, v_rest=-65*mV, spine_factor=1.5)
-    assert m._compartments[1]._ephys_object.spine_factor == 1.5
-    assert "overriding the value 2.0 given to 'dend'" in caplog.text
-
-
 def test_shared_name_with_conflicting_values_raises():
     soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
     dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
@@ -344,44 +496,3 @@ def test_shared_name_with_equal_values_is_fine():
     soma.add_params({'tauw': 100*ms})
     dend.add_params({'tauw': 100*ms})
     assert NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV).parameters['tauw'] == 100*ms
-
-
-def test_model_add_params_wins_over_compartment_with_warning(caplog):
-    import logging
-    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
-    soma.add_params({'E_GABA_A': -70*mV})
-    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
-    m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
-    m.add_params({'E_GABA_A': -75*mV})
-    assert m.parameters['E_GABA_A'] == -75*mV
-    with caplog.at_level(logging.WARNING):
-        m.make_neurongroup(1)
-    assert "overriding the value -70. mV from 'soma'" in caplog.text
-
-
-def test_model_add_params_settles_a_conflict_between_compartments(caplog):
-    import logging
-    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
-    soma.add_params({'E_GABA_A': -70*mV})
-    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
-    dend.add_params({'E_GABA_A': -75*mV})
-    m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
-    m.add_params({'E_GABA_A': -72*mV})
-    assert m.parameters['E_GABA_A'] == -72*mV
-    assert "E_GABA_A" in str(m)
-    with caplog.at_level(logging.WARNING):
-        m.make_neurongroup(1)
-    assert ("overriding the values -70. mV from 'soma' and -75. mV from 'dend' "
-            "(model-level values win)") in caplog.text
-
-
-def test_explicit_value_overrides_derived_with_warning(caplog):
-    import logging
-    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS)
-    soma.add_params({'EL_soma': -50*mV})
-    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
-    m = NeuronModel([(soma, dend, 15*nS)], v_rest=-60*mV)
-    assert m.parameters['EL_soma'] == -50*mV
-    with caplog.at_level(logging.WARNING):
-        m.make_neurongroup(1)
-    assert "'EL_soma'" in caplog.text and 'overrides' in caplog.text

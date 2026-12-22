@@ -16,7 +16,7 @@ Functions:
 from __future__ import annotations
 
 import pprint as pp
-from math import pi
+from math import pi, prod
 from typing import Optional
 
 from brian2.units import Quantity, mV
@@ -115,8 +115,8 @@ class EphysProperties:
         gl_abs: Optional[Quantity] = None,
         r_axial: Optional[Quantity] = None,
         v_rest: Optional[Quantity] = None,
-        scale_factor: Optional[float] = 1.0,
-        spine_factor: Optional[float] = 1.0
+        scale_factor: Optional[float] = None,
+        spine_factor: Optional[float] = None
     ):
         self.name = name
         self.length = length
@@ -127,6 +127,8 @@ class EphysProperties:
         self.gl_abs = gl_abs
         self.r_axial = r_axial
         self.v_rest = v_rest
+        # A factor that is not given stays None (and counts as 1.0), so that a
+        # NeuronModel knows which compartments have their own value.
         dimensionless = cm_abs is not None or gl_abs is not None
         self.scale_factor = None if dimensionless else scale_factor
         self.spine_factor = None if dimensionless else spine_factor
@@ -176,7 +178,8 @@ class EphysProperties:
         """
         if self._dimensionless:
             return None
-        return self.scale_factor * self.spine_factor
+        factors = (self.scale_factor, self.spine_factor)
+        return prod(1.0 if f is None else f for f in factors)
 
     def _area(self) -> Quantity | None:
         """Surface area, or None if it cannot be computed (no warning)."""
@@ -314,6 +317,20 @@ class EphysProperties:
             if value is not None:
                 d_out[f"{var}_{self.name}" if self.name else var] = value
         return d_out
+
+    def declared_parameters(self) -> dict:
+        """
+        Returns the names of the parameters that this object's properties set
+        (``EL``, ``C`` and ``gL``) and the arguments that set them.
+
+        Returns
+        -------
+        dict
+        """
+        suffix = f"_{self.name}" if self.name else ''
+        return {f'EL{suffix}': "the argument 'v_rest'",
+                f'C{suffix}': "the argument 'cm' or 'cm_abs'",
+                f'gL{suffix}': "the argument 'gl' or 'gl_abs'"}
 
     @property
     def g_cylinder(self) -> Quantity | None:

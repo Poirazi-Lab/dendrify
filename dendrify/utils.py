@@ -73,6 +73,27 @@ def same_value(a, b) -> bool:
         return a == b
 
 
+def check_new_params(params: dict, declared: dict):
+    """Raise ValueError if ``add_params`` was given a parameter that is set
+    elsewhere. ``declared`` maps such names to the place that sets them."""
+    for name in params:
+        if name in declared:
+            raise ValueError(
+                f"add_params cannot set '{name}'. Set it with "
+                f"{declared[name]} instead. add_params only adds parameters "
+                "that are not set elsewhere.")
+
+
+def check_not_added(added, names, where: str):
+    """Raise ValueError if a parameter that is about to be set in ``where``
+    was already added with ``add_params``."""
+    for name in names:
+        if name in (added or {}):
+            raise ValueError(
+                f"'{name}' was already added with add_params. Set it only "
+                f"once, with {where}.")
+
+
 def inject_current(equations: str, owner: str, term: str) -> str:
     """Add ``term`` to the total current of a compartment.
 

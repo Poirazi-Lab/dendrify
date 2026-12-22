@@ -51,25 +51,28 @@ def test_add_params_and_equations():
     assert 'dz/dt' in m.equations
 
 
-@pytest.mark.parametrize('key,value', [('E_GABA_A', -70*mV), ('EL', -50*mV)])
-def test_add_params_override_defaults(key, value):
+def test_add_params_changes_shared_parameters():
     m = point()
-    m.add_params({key: value})
-    assert m.parameters[key] == value
+    m.add_params({'E_GABA_A': -70*mV})
+    assert m.parameters['E_GABA_A'] == -70*mV
+
+
+@pytest.mark.parametrize('name, place', [('EL', 'v_rest'), ('C', 'cm_abs'), ('gL', 'gl_abs'),
+                                         ('g_AMPA_x', r'synapse\(\)'),
+                                         ('sigma_noise', r'noise\(\)')])
+def test_add_params_rejects_values_that_are_set_elsewhere(name, place):
+    m = point()
+    m.synapse('AMPA', tag='x', g=1*nS, t_decay=2*ms)
+    m.noise()
+    before = m.parameters
+    with pytest.raises(ValueError, match=f"add_params cannot set '{name}'. Set it with .*{place}"):
+        m.add_params({name: 1*mV})
+    assert m.parameters == before
 
 
 def test_make_neurongroup_sets_resting_potential():
     g = point().make_neurongroup(4, method='euler')
     assert all(g.V == -65*mV)
-
-
-def test_explicit_value_overrides_derived_with_warning(caplog):
-    import logging
-    m = point()
-    m.add_params({'EL': -50*mV})           # v_rest gives EL = -65 mV
-    with caplog.at_level(logging.WARNING):
-        m.make_neurongroup(1, method='euler')
-    assert "'EL'" in caplog.text and 'overrides' in caplog.text
 
 
 def test_replace_equations_covers_model_and_added_equations(caplog):

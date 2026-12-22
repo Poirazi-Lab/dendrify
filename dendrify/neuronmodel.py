@@ -28,8 +28,8 @@ from .compartment import (Compartment, Dendrite, Soma, add_noise,
                           add_synapse)
 from .ephysproperties import EphysProperties
 from .equations import MEMBRANE_MODELS, library_point, model_defaults
-from .utils import (DimensionlessCompartmentError, check_units, get_logger,
-                    same_value)
+from .utils import (DimensionlessCompartmentError, check_new_params,
+                    check_not_added, check_units, get_logger, same_value)
 
 logger = get_logger(__name__)
 
@@ -99,8 +99,8 @@ def _report_missing(equations: str, namespace: dict, names: List[str]):
     if missing:
         logger.warning(
             "These parameters are used in the equations but have no value: "
-            f"{', '.join(missing)}. Provide them (e.g. v_rest, cm_abs/gl_abs "
-            "or geometry, or add_params) before running the simulation.")
+            f"{', '.join(missing)}. Provide them (v_rest, and cm_abs/gl_abs "
+            "or the geometry with cm/gl) before running the simulation.")
 
 
 def _dspike_dtypes(equations: str, events, dtype):
@@ -156,11 +156,17 @@ class NeuronModel:
         A global area scale factor, by default ``1.0``.
     spine_factor : float, optional
         A dendritic area scale factor to account for spines, by default ``1.0``.
+    shared_params : bool, optional
+        If True, all compartments must share the values given here, and a
+        compartment with a different value of its own raises an error. By
+        default False.
 
-    Warning
-    -------
-    Parameters set here affect all model compartments and can override any
-    compartment-specific parameters.
+    Note
+    ----
+    The values given here apply to every compartment that does not have its
+    own. For example, with ``v_rest=-65*mV`` here and
+    ``Soma(..., v_rest=-70*mV)``, the soma rests at -70 mV and all other
+    compartments at -65 mV. ``spine_factor`` applies only to dendrites.
 
     Example
     -------
@@ -187,6 +193,7 @@ class NeuronModel:
         v_rest: Optional[Quantity] = None,
         scale_factor: Optional[float] = None,
         spine_factor: Optional[float] = None,
+        shared_params: bool = False,
     ):
         self._compartments = None
         self._extra_equations = None
@@ -197,7 +204,8 @@ class NeuronModel:
                              r_axial=r_axial,
                              v_rest=v_rest,
                              scale_factor=scale_factor,
-                             spine_factor=spine_factor)
+                             spine_factor=spine_factor,
+                             shared_params=shared_params)
 
     def __str__(self):
         equations = self.equations
@@ -308,42 +316,35 @@ class NeuronModel:
             new_list.append(new_tup)
         return new_list
 
-    def _set_properties(self, cm=None, gl=None, r_axial=None, v_rest=None,
-                        scale_factor=None, spine_factor=None):
-        """Apply model-level properties to all compartments. Only properties
-        that are given are applied; they override compartment values (with
-        a warning when a compartment had set a different value)."""
-        given = {k: v for k, v in {'cm': cm, 'gl': gl, 'r_axial': r_axial,
-                                   'scale_factor': scale_factor,
-                                   'spine_factor': spine_factor}.items()
-                 if v is not None}
-        if v_rest is not None:
-            given_all = {'v_rest': v_rest, **given}
-        else:
-            given_all = given
-        defaults = {'scale_factor': 1.0, 'spine_factor': 1.0}
-
+    def _set_properties(self, shared_params=False, **properties):
+        """Give the model-level properties to the compartments that do not have
+        their own. With ``shared_params``, a compartment whose own value is
+        different raises an error."""
+        given = {k: v for k, v in properties.items() if v is not None}
         for comp in self._compartments:
             # prohibit dimensionless compartments from taking area-related params
-            if comp.dimensionless and given:
+            if comp.dimensionless and given.keys() - {'v_rest'}:
                 raise DimensionlessCompartmentError(
                     f"The dimensionless compartment '{comp.name}' cannot take "
                     "the \nfollowing parameters: "
                     "[cm, gl, r_axial, scale_factor, spine_factor]."
                 )
             ephys = comp._ephys_object
-            for param, value in given_all.items():
+            for param, value in given.items():
                 # spines only on dendrites
                 if param == 'spine_factor' and isinstance(comp, Soma):
                     continue
                 current = getattr(ephys, param)
-                if (current is not None and current != defaults.get(param)
-                        and not same_value(current, value)):
-                    logger.warning(
-                        "NeuronModel sets %s = %s for all compartments, "
-                        "overriding the value %s given to '%s'.",
-                        param, value, current, comp.name)
-                setattr(ephys, param, value)
+                if current is None:
+                    setattr(ephys, param, value)
+                elif shared_params and not same_value(current, value):
+                    raise ValueError(
+                        f"'{param}' is set twice: {current} in '{comp.name}' "
+                        f"and {value} in the NeuronModel. With "
+                        "shared_params=True all compartments share the values "
+                        "of the NeuronModel, so a compartment cannot have its "
+                        f"own. Remove it from '{comp.name}', or use "
+                        "shared_params=False.")
 
     def config_dspikes(self, event_name: str,
                        threshold: Union[Quantity, None] = None,
@@ -395,22 +396,27 @@ class NeuronModel:
                 f"Unknown dSpike name '{event_name}'. Available names: "
                 f"{', '.join(names) or 'none'}.")
 
+        check_units(threshold, volt, 'threshold')
+        updates = []   # everything is checked before any dendrite changes
         for comp in self._compartments:
-            if isinstance(comp, Dendrite) and comp._dspike_params:
-                event_id = f"{event_name}_{comp.name}"
-                if event_id in comp._dspike_params:
-                    check_units(threshold, volt, 'threshold')
-                    d = {f"Vth_{event_id}": threshold,
-                        f"duration_rise_{event_id}": comp._time_param(duration_rise, 'duration_rise'),
-                        f"duration_fall_{event_id}": comp._time_param(duration_fall, 'duration_fall'),
-                        f"E_rise_{event_name}": comp._ionic_param(reversal_rise, 'reversal_rise'),
-                        f"E_fall_{event_name}": comp._ionic_param(reversal_fall, 'reversal_fall'),
-                        f"offset_fall_{event_id}": comp._time_param(offset_fall, 'offset_fall'),
-                        f"refractory_{event_id}": comp._time_param(refractory, 'refractory')}
-                    # Only the arguments that were given change; the others
-                    # keep their current values.
-                    comp._dspike_params[event_id].update(
-                        {k: v for k, v in d.items() if v is not None})
+            event_id = f"{event_name}_{comp.name}"
+            if event_id not in (getattr(comp, '_dspike_params', None) or {}):
+                continue
+            d = {f"Vth_{event_id}": threshold,
+                 f"duration_rise_{event_id}": comp._time_param(duration_rise, 'duration_rise'),
+                 f"duration_fall_{event_id}": comp._time_param(duration_fall, 'duration_fall'),
+                 f"E_rise_{event_name}": comp._ionic_param(reversal_rise, 'reversal_rise'),
+                 f"E_fall_{event_name}": comp._ionic_param(reversal_fall, 'reversal_fall'),
+                 f"offset_fall_{event_id}": comp._time_param(offset_fall, 'offset_fall'),
+                 f"refractory_{event_id}": comp._time_param(refractory, 'refractory')}
+            # Only the arguments that were given change; the others keep their
+            # current values.
+            given = {k: v for k, v in d.items() if v is not None}
+            for added in (comp._extra_params, self._extra_params):
+                check_not_added(added, given, 'config_dspikes()')
+            updates.append((comp._dspike_params[event_id], given))
+        for params, given in updates:
+            params.update(given)
 
     def make_neurongroup(self,
                          N: int,
@@ -503,7 +509,7 @@ class NeuronModel:
                         "before the second reset.")
 
         equations = self.equations
-        namespace = self._resolved_parameters(warn=True)
+        namespace = self.parameters
         events = dict(self.events)
         kwargs['dtype'] = _dspike_dtypes(equations, self.event_names,
                                          kwargs.get('dtype'))
@@ -566,16 +572,29 @@ class NeuronModel:
 
     def add_params(self, params_dict: dict):
         """
-        Adds extra/custom parameters to a NeuronModel.
+        Adds custom parameters to a NeuronModel. This is also where to change
+        the parameters that all compartments share, such as ``E_AMPA`` (see
+        :func:`.default_params`).
+
+        It only adds parameters. A value that is set elsewhere (e.g. with
+        ``v_rest``, a coupling conductance, or an argument of
+        :meth:`.Compartment.synapse` or :meth:`.Dendrite.dspikes`) raises an
+        error.
 
         Parameters
         ----------
         params_dict : dict
             A dictionary of parameters.
         """
-        if not self._extra_params:
-            self._extra_params = {}
-        self._extra_params.update(params_dict)
+        for comp in self._compartments:
+            check_new_params(params_dict, comp._declared_params())
+            for name, value in params_dict.items():
+                added = comp._extra_params or {}
+                if name in added and not same_value(added[name], value):
+                    raise ValueError(
+                        f"'{name}' was already added to '{comp.name}', with the "
+                        f"value {added[name]}. Set it only once.")
+        self._extra_params = {**(self._extra_params or {}), **params_dict}
 
     def add_equations(self, eqs: str):
         """
@@ -713,9 +732,9 @@ class NeuronModel:
     @property
     def parameters(self) -> dict:
         """
-        Returns a dictionary containing all model parameters. Precedence, from
-        lowest to highest: library defaults, values of the individual
-        compartments, and model-level values (:meth:`add_params`).
+        Returns a dictionary containing all model parameters: the library
+        defaults, the values of the individual compartments, and those added
+        with :meth:`add_params`.
 
         Returns
         -------
@@ -725,43 +744,26 @@ class NeuronModel:
         Raises
         ------
         ValueError
-            If two compartments set different values for the same name and
-            :meth:`add_params` does not set it. Names without a compartment
-            suffix (e.g. ``E_GABA_A``) are shared by the whole model, so they
-            must be set once (e.g. with :meth:`add_params`).
+            If two compartments set different values for the same name. Names
+            without a compartment suffix are shared by the whole model, so
+            they must be set once.
         """
-        return self._resolved_parameters()
-
-    def _resolved_parameters(self, warn: bool = False) -> dict:
+        owners = {}   # name -> the compartment that set it
         d_out = dict(EphysProperties.DEFAULT_PARAMS)
-        model_level = self._extra_params or {}
-        explicit, owners = {}, {}   # owners: name -> [(compartment, value)]
         for comp in self._compartments:
-            for key, value in comp._resolved_parameters(warn).items():
-                # A model-level value settles a conflict between compartments.
-                if (key in explicit and key not in model_level
-                        and not same_value(explicit[key], value)):
+            for key, value in comp._resolved_parameters().items():
+                if key in owners and not same_value(d_out[key], value):
+                    # dSpikes of the same name share their reversal potentials
+                    where = ('config_dspikes' if key.startswith(('E_rise_', 'E_fall_'))
+                             else 'add_params')
                     raise ValueError(
-                        f"'{key}' is set to {explicit[key]} in "
-                        f"'{owners[key][-1][0]}' and to {value} in '{comp.name}'. "
-                        "A parameter without a compartment suffix is shared by "
-                        "the whole model; set it once, e.g. with "
-                        "NeuronModel.add_params.")
-                explicit[key] = value
-                owners.setdefault(key, []).append((comp.name, value))
-        d_out.update(explicit)
-        for key, value in model_level.items():
-            replaced = [(name, v) for name, v in owners.get(key, [])
-                        if not same_value(v, value)]
-            if warn and replaced:
-                values = [f"{v} from '{name}'" for name, v in replaced]
-                listed = (values[0] if len(values) == 1
-                          else ', '.join(values[:-1]) + ' and ' + values[-1])
-                logger.warning(
-                    "NeuronModel.add_params sets '%s' = %s, overriding the "
-                    "%s %s (model-level values win).",
-                    key, value, 'value' if len(values) == 1 else 'values', listed)
-            d_out[key] = value
+                        f"'{key}' is set to {d_out[key]} in '{owners[key]}' and "
+                        f"to {value} in '{comp.name}'. A parameter without a "
+                        "compartment suffix is shared by the whole model. Set "
+                        f"it only once, with NeuronModel.{where}.")
+                d_out[key] = value
+                owners[key] = comp.name
+        d_out.update(self._extra_params or {})
         return d_out
 
     @property
@@ -853,7 +855,8 @@ class PointNeuronModel:
         v_rest: Optional[Quantity] = None,
     ):
         self._equations = None
-        self._params = None
+        self._params = None     # set by Dendrify (synapses, noise, ...)
+        self._declared = {}     # name -> method that set it (synapse, noise)
         self._synapses = None
         self._extra_equations = None
         self._extra_params = None
@@ -1049,7 +1052,7 @@ class PointNeuronModel:
         :class:`~brian2.groups.neurongroup.NeuronGroup`
         """
         equations = self.equations
-        namespace = self._resolved_parameters(warn=True)
+        namespace = self.parameters
         _check_noise_method(equations, kwargs.get('method', 'euler'))
         _report_missing(equations, namespace, ['EL', 'C', 'gL'])
         group = NeuronGroup(N, model=equations, namespace=namespace, **kwargs)
@@ -1062,16 +1065,22 @@ class PointNeuronModel:
 
     def add_params(self, params_dict: dict):
         """
-        Allows specifying extra/custom parameters.
+        Adds custom parameters, e.g. those of an adaptive model or of custom
+        equations, and changes shared parameters such as ``E_AMPA`` (see
+        :func:`.default_params`).
+
+        It only adds parameters. A value that is set elsewhere (``v_rest``,
+        ``cm``, ``gl``, or an argument of :meth:`synapse` or :meth:`noise`)
+        raises an error.
 
         Parameters
         ----------
         params_dict : dict
             A dictionary of parameters.
         """
-        if not self._extra_params:
-            self._extra_params = {}
-        self._extra_params.update(params_dict)
+        check_new_params(params_dict, {**self._ephys_object.declared_parameters(),
+                                       **self._declared})
+        self._extra_params = {**(self._extra_params or {}), **params_dict}
 
     def add_equations(self, eqs: str):
         """
@@ -1094,27 +1103,17 @@ class PointNeuronModel:
     @property
     def parameters(self) -> dict:
         """
-        Returns all the parameters of the model. Precedence, from lowest to
-        highest: library defaults, values derived from the model's
-        properties (``EL``, ``C``, ``gL``), and values added explicitly.
+        Returns all the parameters of the model: the library defaults, the
+        values of its properties (``EL``, ``C``, ``gL``) and mechanisms, and
+        those added with :meth:`add_params`.
 
         Returns
         -------
         dict
         """
-        return self._resolved_parameters()
-
-    def _resolved_parameters(self, warn: bool = False) -> dict:
-        derived = self._ephys_object.derived_parameters()
-        explicit = {**(self._params or {}), **(self._extra_params or {})}
-        if warn:
-            for key, value in explicit.items():
-                if key in derived and not same_value(derived[key], value):
-                    logger.warning(
-                        "'%s' = %s was set explicitly and overrides the value "
-                        "%s derived from the model's properties.",
-                        key, value, derived[key])
-        return {**EphysProperties.DEFAULT_PARAMS, **derived, **explicit}
+        return {**EphysProperties.DEFAULT_PARAMS,
+                **self._ephys_object.derived_parameters(),
+                **(self._params or {}), **(self._extra_params or {})}
 
     @property
     def area(self) -> Quantity:

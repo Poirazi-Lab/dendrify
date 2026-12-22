@@ -27,7 +27,8 @@ from .ephysproperties import EphysProperties
 from .equations import (MEMBRANE_MODELS, SYNAPTIC_CHANNELS, library,
                         library_point, model_defaults)
 from .utils import (DimensionlessCompartmentError, DuplicateEquationsError,
-                    check_units, get_logger, inject_current, same_value)
+                    check_new_params, check_not_added, check_units, get_logger,
+                    inject_current)
 
 logger = get_logger(__name__)
 
@@ -181,16 +182,7 @@ def add_synapse(holder, owner: str, channel: str, tag: str, g, t_rise,
 
     key = synapse_template_key(channel, g, t_rise, t_decay, scale_g,
                                t_decay_slow, fast_fraction)
-    if owner:
-        current_eqs = library[key].format(owner, tag)
-    else:
-        current_eqs = library_point[key].format(tag)
-    current_name = f'I_{channel}_{tag}{sfx}'
-    holder._equations = inject_current(holder._equations, owner, current_name)
-    holder._equations += '\n' + current_eqs
-
-    params = holder._params = holder._params or {}
-    params[f"w_{channel}_{tag}{sfx}"] = 1.0
+    params = {}
     if g is not None:
         params[f'g_{channel}_{tag}{sfx}'] = g
     if t_rise is not None:
@@ -209,6 +201,20 @@ def add_synapse(holder, owner: str, channel: str, tag: str, g, t_rise,
             peak = gaba_b_peak(t_rise, t_decay, t_decay_slow,
                                fast_fraction if fast_fraction is not None else 0.8)
             params[f'g_GABA_B_{tag}{sfx}'] = g / peak
+    check_not_added(holder._extra_params, params, 'synapse()')
+
+    if owner:
+        current_eqs = library[key].format(owner, tag)
+    else:
+        current_eqs = library_point[key].format(tag)
+    current_name = f'I_{channel}_{tag}{sfx}'
+    holder._equations = inject_current(holder._equations, owner, current_name)
+    holder._equations += '\n' + current_eqs
+
+    # No argument sets the weight, so add_params can change it.
+    weight = {f'w_{channel}_{tag}{sfx}': 1.0}
+    holder._params = {**(holder._params or {}), **weight, **params}
+    holder._declared.update(dict.fromkeys(params, 'synapse()'))
     holder._synapses.append(synapse_id)
 
 
@@ -225,13 +231,14 @@ def add_noise(holder, owner: str, tau, sigma, mean):
         raise DuplicateEquationsError(
             f"The equations of '{noise_current}' have already been added to "
             f"{where}." + _DUPLICATE_HINT)
+    params = {f'tau_noise{sfx}': tau, f'sigma_noise{sfx}': sigma,
+              f'mean_noise{sfx}': mean}
+    check_not_added(holder._extra_params, params, 'noise()')
     noise_eqs = library['noise'].format(owner) if owner else library_point['noise']
     holder._equations = inject_current(holder._equations, owner, noise_current)
     holder._equations += '\n' + noise_eqs
-    params = holder._params = holder._params or {}
-    params[f'tau_noise{sfx}'] = tau
-    params[f'sigma_noise{sfx}'] = sigma
-    params[f'mean_noise{sfx}'] = mean
+    holder._params = {**(holder._params or {}), **params}
+    holder._declared.update(dict.fromkeys(params, 'noise()'))
 
 
 class Compartment:
@@ -296,12 +303,14 @@ class Compartment:
         gl_abs: Optional[Quantity] = None,
         r_axial: Optional[Quantity] = None,
         v_rest: Optional[Quantity] = None,
-        scale_factor: Optional[float] = 1.0,
-        spine_factor: Optional[float] = 1.0
+        scale_factor: Optional[float] = None,
+        spine_factor: Optional[float] = None
     ):
         self.name = name
         self._equations = None
-        self._params = None
+        self._params = None         # set by Dendrify (synapses, noise, ...)
+        self._extra_params = None   # added by the user with add_params
+        self._declared = {}         # name -> method that set it (synapse, noise)
         self._connections = None
         self._synapses = None
         # Add membrane equations:
@@ -400,6 +409,11 @@ class Compartment:
 
         # Validate the conductance option before changing any equations
         ctype, source = self._parse_coupling(other, g)
+        g_to_self = f'g_{other.name}_{self.name}'
+        g_to_other = f'g_{self.name}_{other.name}'
+        for comp, name in ((self, g_to_self), (other, g_to_other)):
+            check_not_added(comp._extra_params, [name],
+                            'the connections of the NeuronModel')
 
         # Current from Comp2 -> Comp1
         forward_current = 'I_{1}_{0} = (V_{1}-V_{0}) * g_{1}_{0}  :amp'.format(
@@ -420,8 +434,6 @@ class Compartment:
         if not other._connections:
             other._connections = []
 
-        g_to_self = f'g_{other.name}_{self.name}'
-        g_to_other = f'g_{self.name}_{other.name}'
         if ctype == 'half_cylinders':
             self._connections.append((g_to_self, ctype, other._ephys_object))
             other._connections.append((g_to_other, ctype, self._ephys_object))
@@ -588,25 +600,44 @@ class Compartment:
 
     def add_params(self, params_dict: dict):
         """
-        Adds custom parameters to a compartment.
+        Adds custom parameters to a compartment, e.g. those of an adaptive
+        model or of custom equations.
+
+        It only adds parameters. A value that is set elsewhere (``v_rest``,
+        ``cm``, ``gl``, a coupling conductance, or an argument of
+        :meth:`synapse`, :meth:`noise` or :meth:`.Dendrite.dspikes`) raises an
+        error. Parameters that all compartments share, such as ``E_AMPA``, are
+        set with :meth:`.NeuronModel.add_params`.
 
         Parameters
         ----------
         params_dict : dict
             A dictionary of parameters to be added to the compartment.
         """
-        if not self._params:
-            self._params = {}
-        self._params.update(params_dict)
+        check_new_params(params_dict, self._declared_params())
+        for name in params_dict:
+            if name in EphysProperties.DEFAULT_PARAMS:
+                raise ValueError(
+                    f"'{name}' is shared by all compartments, so '{self.name}' "
+                    "cannot have its own value. Set it once, with "
+                    "NeuronModel.add_params.")
+        self._extra_params = {**(self._extra_params or {}), **params_dict}
+
+    def _declared_params(self) -> dict:
+        """The parameters that are set elsewhere than in ``add_params``, and
+        where (used in error messages)."""
+        couplings = [name for name, *_ in self._connections or []]
+        return {**self._ephys_object.declared_parameters(),
+                **self._declared,
+                **dict.fromkeys(couplings, 'the connections of the NeuronModel')}
 
     @property
     def parameters(self) -> dict:
         """
         Returns all the parameters that have been generated for a single
-        compartment. Precedence, from lowest to highest: library defaults
-        (see :func:`.default_params`), values derived from the compartment's
-        properties (``EL``, ``C``, ``gL``), and values added explicitly
-        (e.g. with :meth:`add_params`).
+        compartment: the library defaults (see :func:`.default_params`), the
+        values of the compartment's properties (``EL``, ``C``, ``gL``) and
+        mechanisms, and those added with :meth:`add_params`.
 
         Returns
         -------
@@ -616,25 +647,20 @@ class Compartment:
         d_out.update(self._resolved_parameters())
         return d_out
 
-    def _resolved_parameters(self, warn: bool = False) -> dict:
+    def _resolved_parameters(self) -> dict:
         """The compartment's own parameters, without the library defaults.
-        Explicit values override derived ones; with ``warn=True`` a different
-        override is reported."""
-        derived = self._ephys_object.derived_parameters()
-        explicit = {}
-        sources = [self._params, self._g_couples,
-                   *(getattr(self, '_dspike_params', None) or {}).values()]
+
+        Every value is set in one place. The order matters only for the few
+        that Dendrify fills in and no argument sets (synaptic weights and
+        ``gamma_A``), which ``add_params`` can change."""
+        d_out = self._ephys_object.derived_parameters()
+        sources = [self._g_couples,
+                   *(getattr(self, '_dspike_params', None) or {}).values(),
+                   self._params, self._extra_params]
         for source in sources:
-            if source:
-                explicit.update({k: v for k, v in source.items() if v is not None})
-        if warn:
-            for key, value in explicit.items():
-                if key in derived and not same_value(derived[key], value):
-                    logger.warning(
-                        "'%s' = %s was set explicitly and overrides the value "
-                        "%s derived from the properties of '%s'.",
-                        key, value, derived[key], self.name)
-        return {**derived, **explicit}
+            d_out.update({k: v for k, v in (source or {}).items()
+                          if v is not None})
+        return d_out
 
     @property
     def area(self) -> Quantity:
@@ -798,8 +824,8 @@ class Soma(Compartment):
         gl_abs: Optional[Quantity] = None,
         r_axial: Optional[Quantity] = None,
         v_rest: Optional[Quantity] = None,
-        scale_factor: Optional[float] = 1.0,
-        spine_factor: Optional[float] = 1.0
+        scale_factor: Optional[float] = None,
+        spine_factor: Optional[float] = None
     ):
         super().__init__(
             name=name,
@@ -877,8 +903,8 @@ class Dendrite(Compartment):
         gl_abs: Optional[Quantity] = None,
         r_axial: Optional[Quantity] = None,
         v_rest: Optional[Quantity] = None,
-        scale_factor: Optional[float] = 1.0,
-        spine_factor: Optional[float] = 1.0
+        scale_factor: Optional[float] = None,
+        spine_factor: Optional[float] = None
     ):
         # A dendrite accepts only the passive model; 'model' stays only so that
         # scripts that pass model='passive' keep working.
@@ -1041,6 +1067,20 @@ class Dendrite(Compartment):
             self._time_param(duration_fall, 'duration_fall'),
             self._time_param(offset_fall, 'offset_fall'),
             self._time_param(refractory, 'refractory')]
+        variables = [
+            f"Vth_{event_id}",
+            f"g_rise_max_{event_id}",
+            f"g_fall_max_{event_id}",
+            f"E_rise_{name}",
+            f"E_fall_{name}",
+            f"duration_rise_{event_id}",
+            f"duration_fall_{event_id}",
+            f"offset_fall_{event_id}",
+            f"refractory_{event_id}"]
+        dspike_params = dict(zip(variables, params))
+        check_not_added(self._extra_params,
+                        [k for k, v in dspike_params.items() if v is not None],
+                        'dspikes()')
 
         if not self._events:
             self._events = {}
@@ -1116,20 +1156,15 @@ class Dendrite(Compartment):
         # Include params needed
         if not self._dspike_params:
             self._dspike_params = {}
+        self._dspike_params[event_id] = dspike_params
 
-        variables = [
-            f"Vth_{event_id}",
-            f"g_rise_max_{event_id}",
-            f"g_fall_max_{event_id}",
-            f"E_rise_{name}",
-            f"E_fall_{name}",
-            f"duration_rise_{event_id}",
-            f"duration_fall_{event_id}",
-            f"offset_fall_{event_id}",
-            f"refractory_{event_id}"]
-
-        d = dict(zip(variables, params))
-        self._dspike_params[event_id] = d
+    def _declared_params(self) -> dict:
+        declared = super()._declared_params()
+        for params in (self._dspike_params or {}).values():
+            for name, value in params.items():
+                if value is not None:
+                    declared[name] = 'dspikes() or NeuronModel.config_dspikes'
+        return declared
 
     def _time_param(self,
                     param: Union[Quantity, None],
