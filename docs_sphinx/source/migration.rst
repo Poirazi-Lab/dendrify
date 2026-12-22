@@ -192,8 +192,9 @@ not listed here give the same results as in Dendrify 2.
   used that of the model. Dendrify 3 also keeps a ``scale_factor`` or
   ``spine_factor`` that Dendrify 2 reset to 1
   (see :ref:`above <migration-parameters>`).
-* **Shared parameters of point neurons.** Dendrify 2 ignored values such as
-  ``E_AMPA`` in ``PointNeuronModel.add_params``. Dendrify 3 uses them.
+* **Default parameters of point neurons.** In Dendrify 2, changing a default such
+  as ``E_AMPA`` or ``Mg_con`` with ``PointNeuronModel.add_params`` had no effect.
+  Dendrify 3 uses the value you set.
 * **Second reset timing.** Dendrify 3 rounds ``spike_width`` down to whole time
   steps, like dSpike durations. Dendrify 2 rounded it to the nearest step, so
   when ``spike_width`` is not a multiple of ``dt``, the second reset can come one
