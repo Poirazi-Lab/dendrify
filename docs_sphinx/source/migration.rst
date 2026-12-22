@@ -64,20 +64,46 @@ mistakes are caught early. Models with consistent settings run as before.
 
 .. _migration-parameters:
 
-Parameter values that now take effect
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-* In Dendrify 2, ``NeuronModel(cm=..., gl=..., r_axial=...)`` also reset the
-  ``scale_factor`` and ``spine_factor`` of every compartment to 1, unless you
-  passed them too. Now only the values you pass apply, so compartments keep
-  their own factors. If such a value replaces a different compartment value,
-  Dendrify prints a warning.
-* Values set with ``add_params`` were overwritten by defaults, e.g.
-  ``soma.add_params({'Mg_con': 1.5})`` or
-  ``PointNeuronModel.add_params({'EL': -50*mV})``. They now take effect.
-* Parameters without a compartment suffix (``E_GABA_A``, ``Mg_con``, ...) are
-  shared by the whole model. If two compartments set different values for one
-  of them, Dendrify raises an error. Set such values once, with
-  ``NeuronModel.add_params``.
+Where parameters are set
+~~~~~~~~~~~~~~~~~~~~~~~~
+**Values given to the NeuronModel** (``v_rest``, ``cm``, ``gl``, ``r_axial``,
+``scale_factor``, ``spine_factor``) now apply only to compartments that do not
+have their own. In Dendrify 2 they replaced the values of all compartments.
+Giving ``cm``, ``gl`` or ``r_axial`` also reset ``scale_factor`` and
+``spine_factor`` to 1, unless you passed them too.
+
+.. code-block:: python
+
+    soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS, v_rest=-70*mV)
+    dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
+    model = NeuronModel([(soma, dend, 15*nS)], v_rest=-65*mV)
+    # Dendrify 2: both compartments rest at -65 mV
+    # Dendrify 3: soma rests at -70 mV, dend at -65 mV
+
+To make sure that all compartments share the values of the model, pass
+``shared_params=True``. A compartment with a different value then raises an
+error.
+
+**add_params** now only adds parameters. A value that has its own argument
+raises an error that shows where to set it. In Dendrify 2 such a value replaced
+the original or was ignored, depending on where you added it.
+
+.. code-block:: python
+
+    # each of these raises an error in Dendrify 3
+    model.add_params({'EL_soma': -70*mV})       # use v_rest
+    model.add_params({'g_soma_dend': 15*nS})    # use the connections of the model
+    model.add_params({'g_AMPA_x_dend': 2*nS})   # use g in synapse
+    model.add_params({'Vth_Na_dend': -35*mV})   # use threshold in dspikes
+
+Synaptic weights and the parameters of adaptive models or of your own equations
+have no argument, so you still set them with ``add_params``.
+
+**Shared parameters** (``E_AMPA``, ``E_GABA_A``, ``Mg_con``, ...) have one value
+for the whole model. Set them with ``NeuronModel.add_params``. A compartment no
+longer accepts them, and Dendrify 2 ignored them there. If you add a parameter
+of your own without a compartment name, such as ``Vth``, to two compartments with
+different values, Dendrify raises an error.
 
 Noise with the ``'rk4'`` method
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -154,9 +180,13 @@ not listed here give the same results as in Dendrify 2.
 * **Recorded dSpike conductances.** A StateMonitor now records them in the time
   step in which they act, one step earlier than in Dendrify 2. The simulation
   itself is unchanged.
-* **Overwritten parameters.** Some values that you set could be overwritten in
-  Dendrify 2 (see :ref:`above <migration-parameters>`). Dendrify 3 uses them, so
-  these models now run as you intended, which can differ from Dendrify 2.
+* **Different values in a compartment and its model.** If you set a property such
+  as ``cm`` in both, Dendrify 3 uses the value of the compartment and Dendrify 2
+  used that of the model. Dendrify 3 also keeps a ``scale_factor`` or
+  ``spine_factor`` that Dendrify 2 reset to 1
+  (see :ref:`above <migration-parameters>`).
+* **Shared parameters of point neurons.** Dendrify 2 ignored values such as
+  ``E_AMPA`` in ``PointNeuronModel.add_params``. Dendrify 3 uses them.
 * **Second reset timing.** Dendrify 3 rounds ``spike_width`` down to whole time
   steps, like dSpike durations. Dendrify 2 rounded it to the nearest step, so
   when ``spike_width`` is not a multiple of ``dt``, the second reset can come one

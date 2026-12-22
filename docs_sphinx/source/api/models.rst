@@ -3,7 +3,7 @@ Math library
 
 This page lists the equations behind every Dendrify model and mechanism. The
 equations are written for a point neuron. In a compartmental model, every name
-also ends with the compartment, e.g. ``V_soma`` or ``gA_dend``.
+also ends with the compartment, e.g. ``V_soma`` or ``gA_soma``.
 
 ----
 
@@ -589,9 +589,10 @@ rise time constant of the other channels.
 
 Shared parameters
 ~~~~~~~~~~~~~~~~~
-These parameters have no compartment suffix and are shared by the whole model.
-Change them with ``add_params`` of the model, or for every model with
-:func:`~dendrify.update_default_params`.
+These parameters have no compartment suffix and are shared by the whole model, so
+a compartment cannot have its own value. Change them with
+:meth:`.NeuronModel.add_params` or :meth:`.PointNeuronModel.add_params`, or for
+every model with :func:`~dendrify.update_default_params`.
 
 .. list-table::
    :align: left

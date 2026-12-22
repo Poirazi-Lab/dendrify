@@ -21,6 +21,11 @@ New features
   slow component.
 - **Support for variable dt.** Dendritic spikes keep their set durations at any
   ``dt``, even when it changes between runs.
+- **Custom events.** ``NeuronModel.make_neurongroup`` accepts your own Brian
+  events with the new argument ``events``, next to the dendritic spikes.
+- **Shared compartment properties.** With ``shared_params=True``, a
+  ``NeuronModel`` checks that all compartments use its values, e.g. the same
+  ``v_rest``.
 
 Improvements and bug fixes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -28,9 +33,10 @@ Improvements and bug fixes
   and started one step too early.
 - The refractory period of a dendritic spike counts from its onset, and a
   dendritic spike can no longer restart while it is active.
-- Values set with ``add_params`` are no longer overwritten by defaults, and
-  values given to ``NeuronModel`` replace compartment values only when you set
-  them.
+- Values given to ``NeuronModel`` apply only to compartments that do not have
+  their own, instead of replacing them.
+- ``add_params`` only adds parameters. A value that has its own argument, such as
+  ``v_rest``, raises an error that shows where to set it.
 - ``config_dspikes`` changes only the parameters you pass to it, and raises an
   error for a dSpike name that no dendrite has.
 - Common mistakes, such as a misspelled model name, raise a clear error instead
@@ -64,9 +70,8 @@ Documentation improvements
 
 Other
 ~~~~~
-- Almost 300 automated tests (99% code coverage) check Dendrify against
-  analytic results, an independent dSpike implementation and stored reference
-  results.
+- Automated tests with 99% code coverage check Dendrify against analytic
+  results, an independent dSpike implementation and stored reference results.
 - The tests run on every change and every week, with the oldest and newest
   supported Brian 2, and a release reaches PyPI only if they pass.
 - Requires **Python >= 3.12** and **Brian 2 >= 2.10.1**, the oldest combination
