@@ -76,13 +76,20 @@ Giving ``cm``, ``gl`` or ``r_axial`` also reset ``scale_factor`` and
 
     soma = Soma('soma', cm_abs=200*pF, gl_abs=10*nS, v_rest=-70*mV)
     dend = Dendrite('dend', cm_abs=50*pF, gl_abs=2.5*nS)
-    model = NeuronModel([(soma, dend, 15*nS)], v_rest=-65*mV)
+    connections = [(soma, dend, 15*nS)]
+
+    # the soma has its own v_rest, the dendrite does not
+    model = NeuronModel(connections, v_rest=-65*mV)
     # Dendrify 2: both compartments rest at -65 mV
     # Dendrify 3: soma rests at -70 mV, dend at -65 mV
 
+    # the same model with shared_params=True
+    model = NeuronModel(connections, v_rest=-65*mV, shared_params=True)
+    # Dendrify 3: error, because the soma has a different v_rest
+
 To make sure that all compartments share the values of the model, pass
 ``shared_params=True``. A compartment with a different value then raises an
-error.
+error. Remove that value from the compartment, and it uses the one of the model.
 
 **add_params** now only adds parameters. A value that has its own argument
 raises an error that shows where to set it. In Dendrify 2 such a value replaced
